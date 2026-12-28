@@ -19,10 +19,3 @@
 <td width="50%" valign="top"><a href="https://jermthegreat.github.io/algorithm-visualizers/assignments/lab_parallel/web/index.html"><img src="docs/img/parallel.png" alt="Timeline of four threads with their stacks and locks"></a><br><b>Threads, memory and locks</b><br>A replay of a real Rust program: each thread, its stack, the shared heap and every lock.</td>
 </tr>
 </table>
-
-## The research
-
-- [Assignment ideas](https://jermthegreat.github.io/algorithm-visualizers/report/out/ideas.pdf) (PDF, 4 pages): start here
-- [What the research found](https://jermthegreat.github.io/algorithm-visualizers/report/out/research.pdf) (PDF, 8 pages)
-- [Every design and how it was attacked](https://jermthegreat.github.io/algorithm-visualizers/report/out/attack-surface.pdf) (PDF, 44 pages)
-- [Assignment redesign handbook](https://jermthegreat.github.io/algorithm-visualizers/docs/handbook.html) (web page)
