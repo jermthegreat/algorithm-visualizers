@@ -620,7 +620,12 @@ function flushTrace() {
     html += traceRowHtml(r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9]);
   }
   var body = $("traceTable").tBodies[0];
-  body.innerHTML = html;
+  // Finish can be pressed part-way through a run: keep the rows already shown
+  var last = body.lastElementChild;
+  if (last && last.className === "empty") body.removeChild(last);
+  else if (last) last.classList.remove("latest");
+  body.insertAdjacentHTML("beforeend", html);
+  while (body.children.length > TRACE_MAX) body.removeChild(body.firstChild);
   if (body.lastElementChild) body.lastElementChild.classList.add("latest");
   $("traceCount").textContent = traceCountLabel();
   var wrapEl = body.parentNode.parentNode;
@@ -856,7 +861,7 @@ async function search() {
         cameFrom[ni] = cur.idx;
         if (!seen[ni]) { seen[ni] = 1; openLive++; }
         heap.push({ idx: ni, g: ng, f: ng + nh });
-        recordPath(ni, ng, nh); drawPathTable();
+        recordPath(ni, ng, nh); drawPathTable(); drawOpenTable();
         trace(was === Infinity ? "DISCOVER" : "IMPROVE", ni, ng, nh, cur.idx,
               was === Infinity
                 ? "first route here — push, f = " + fmt(ng + nh)
@@ -875,9 +880,8 @@ async function search() {
         popup(cellName(ni) + ": " + fmt(ng) + " is not better than " + fmt(gScore[ni]),
               "leave its g alone", "keep");
       }
-      // the open-list table is rebuilt once per expansion, not once per
-      // neighbour -- it scans the whole heap, and doing that 4-8 times per
-      // step is what dominated the cost on a large grid
+      // the open-list table is redrawn above, on each push: only a push changes
+      // it here. Redrawing it only on expansion left it a whole step behind.
       paintCell(ni); drawCounts();
       if (!(await gate(myToken, 0.34))) { lookIdx = -1; return; }
     }
@@ -887,7 +891,7 @@ async function search() {
 
   // open list drained
   turbo = false;
-  flushTrace();
+  flushTrace(); drawPathTable();
   curIdx = -1;
   paintAll(); drawCounts(); drawOpenTable();
   trace("FAIL", null, null, null, null, "open list is empty — no route exists", "goal");
@@ -1409,7 +1413,7 @@ function gDrawChecks(admBad, admWorst, admWhere, conBad, conWorst, conWhere) {
   $("checkNote").innerHTML = admBad === 0 && conBad === 0
     ? "Safe. A* returns a cheapest route, and a node already in the closed set never needs revisiting."
     : admBad === 0
-      ? "Admissible but not consistent: the route is still cheapest, but a node can be reached more cheaply after it has been expanded, so skipping closed nodes is no longer justified."
+      ? "Admissible but not consistent: the route is still cheapest, but a node can be reached more cheaply after it has been expanded. When that happens it goes back on the open list (REOPEN in the trace)."
       : "Not admissible — h overestimates at " + admBad + " node" + (admBad === 1 ? "" : "s") +
         ". A* can settle on a route that is not the cheapest.";
 }
@@ -1556,6 +1560,12 @@ async function gSearch() {
       // mark which neighbour this step is about, so the ring and the caption
       // always describe the same node when the animation pauses
       gLookFrom = cur.idx; gLookTo = ni;
+      // h here is typed in or random, so it need not be consistent, and a node
+      // can be reached more cheaply after it was expanded. Then it goes back on
+      // the open list; skipping it can return a route that is not the cheapest
+      // even when h is admissible.
+      var reopen = gClosed[ni] && gG[cur.idx] + w < gG[ni] - 1e-9;
+      if (reopen) { gClosed[ni] = 0; closedLive--; openLive++; }
       if (gClosed[ni]) {
         trace("CLOSED", ni, gG[ni], gNodes[ni].h, cur.idx, "already expanded — skip", "skip");
         popup(gLabel(ni) + " is already in the closed set", "skip it", "skip");
@@ -1570,10 +1580,11 @@ async function gSearch() {
         if (!gSeen[ni]) { gSeen[ni] = 1; openLive++; }
         heap.push({ idx: ni, g: ng, f: ng + nh });
         recordPath(ni, ng, nh); drawPathTable();
-        trace(was === Infinity ? "DISCOVER" : "IMPROVE", ni, ng, nh, cur.idx,
-              (was === Infinity ? "first route here" : "cheaper than g = " + fmt(was)) +
+        trace(reopen ? "REOPEN" : was === Infinity ? "DISCOVER" : "IMPROVE", ni, ng, nh, cur.idx,
+              (reopen ? "already expanded, but cheaper than g = " + fmt(was) :
+               was === Infinity ? "first route here" : "cheaper than g = " + fmt(was)) +
               " — cost " + fmt(gG[cur.idx]) + " + " + fmt(w) + " = " + fmt(ng), "push");
-        popup((was === Infinity ? "discover " : "improve ") + gLabel(ni) + "   g = " +
+        popup((reopen ? "reopen " : was === Infinity ? "discover " : "improve ") + gLabel(ni) + "   g = " +
               fmt(gG[cur.idx]) + " + " + fmt(w) + " = " + fmt(ng) + ",  f = " + fmt(ng + nh),
               was === Infinity ? "not seen before &mdash; record and push"
                                : "beats the old g of " + fmt(was) + " &mdash; push again", "push");
@@ -1588,7 +1599,7 @@ async function gSearch() {
     gLookFrom = gLookTo = -1;
   }
 
-  turbo = false; flushTrace(); curIdx = -1;
+  turbo = false; flushTrace(); drawPathTable(); curIdx = -1;
   gDraw(); drawCounts(); gDrawOpenTable();
   trace("FAIL", null, null, null, null, "open list is empty — no route exists", "goal");
   $("routeVerdict").textContent = "No route from " + gLabel(gStart) + " to " + gLabel(gGoal) + ".";
