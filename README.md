@@ -9,13 +9,6 @@
 </tr>
 <tr>
 <td width="50%" valign="top"><a href="https://jermthegreat.github.io/algorithm-visualizers/assignments/lab_astar/solution/index.html"><img src="docs/img/astar.png" alt="A* search on a maze"></a><br><b>A* lab</b><br>Draw walls, switch heuristics, and see when a guess makes A* return the wrong route.</td>
-<td width="50%" valign="top"><a href="https://jermthegreat.github.io/algorithm-visualizers/assignments/lab_astar/v2/index.html"><img src="docs/img/astar-v2.png" alt="A* search colored by expansion order"></a><br><b>A* V2: what the heuristic decides</b><br>Adds the comparison behind each step: expansion order, heuristic error and the runner-up.</td>
-</tr>
-<tr>
 <td width="50%" valign="top"><a href="https://jermthegreat.github.io/algorithm-visualizers/assignments/astar_dstar/web/index.html"><img src="docs/img/astar-dstar.png" alt="A* and D* Lite crossing the same map"></a><br><b>A* and D* Lite side by side</b><br>Two robots meet walls they did not know about. One plans again from nothing, the other repairs its plan.</td>
-<td width="50%" valign="top"><a href="https://jermthegreat.github.io/algorithm-visualizers/assignments/lab_rtaa/web/index.html"><img src="docs/img/rtaa.png" alt="Real-Time Adaptive A* updating its heuristic on a grid"></a><br><b>Real-Time Adaptive A*</b><br>Watch the heuristic improve after every search, following Koenig and Likhachev (2006). The C++ Benchmark tab needs a local server.</td>
-</tr>
-<tr>
-<td width="50%" valign="top"><a href="https://jermthegreat.github.io/algorithm-visualizers/assignments/lab_parallel/web/index.html"><img src="docs/img/parallel.png" alt="Timeline of four threads with their stacks and locks"></a><br><b>Threads, memory and locks</b><br>A replay of a real Rust program: each thread, its stack, the shared heap and every lock.</td>
 </tr>
 </table>
