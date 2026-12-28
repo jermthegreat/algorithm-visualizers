@@ -397,3 +397,10 @@ body.nonums .cell .g,body.nonums .cell .h,body.nonums .cell .f{ display:none }
   background:repeating-linear-gradient(-45deg,
     rgba(180,140,0,.38) 0 3px, rgba(180,140,0,0) 3px 7px);
 }
+
+/* bar across the top: back to the page that lists every visualizer */
+.homeBar{ background:var(--red) }
+.homeBar a{ display:block; padding:8px 16px; color:#fff; font-size:.82rem; font-weight:600;
+            text-decoration:none }
+.homeBar a:hover{ text-decoration:underline }
+.homeBar a:focus-visible{ outline:2px solid #fff; outline-offset:-4px }

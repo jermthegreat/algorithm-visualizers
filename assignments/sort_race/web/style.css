@@ -402,3 +402,10 @@ math{ font-family:"Latin Modern Math", "STIX Two Math", "Cambria Math", "Times N
 .laneHow .howSteps{ font-size:1.05rem }
 td.case .f{ font-size:1rem; margin:2px 0 }
 td.case.picked{ background:color-mix(in srgb, var(--c) 12%, white); border-left-color:var(--c); box-shadow:inset 0 0 0 1px var(--c) }
+
+/* bar across the top: back to the page that lists every visualizer */
+.homeBar{ background:var(--red) }
+.homeBar a{ display:block; padding:8px 16px; color:#fff; font-size:.82rem; font-weight:600;
+            text-decoration:none }
+.homeBar a:hover{ text-decoration:underline }
+.homeBar a:focus-visible{ outline:2px solid #fff; outline-offset:-4px }

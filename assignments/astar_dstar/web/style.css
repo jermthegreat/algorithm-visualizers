@@ -400,3 +400,10 @@ table.checks td.failc small{ display:block; font-weight:400; white-space:normal;
 .verified{ font-size:.76rem; color:#2E7D32; margin:6px 0 0 }
 .verified.bad{ color:var(--red); font-weight:700 }
 table.checks td.na{ color:var(--faint) }
+
+/* bar across the top: back to the page that lists every visualizer */
+.homeBar{ background:var(--red) }
+.homeBar a{ display:block; padding:8px 16px; color:#fff; font-size:.82rem; font-weight:600;
+            text-decoration:none }
+.homeBar a:hover{ text-decoration:underline }
+.homeBar a:focus-visible{ outline:2px solid #fff; outline-offset:-4px }

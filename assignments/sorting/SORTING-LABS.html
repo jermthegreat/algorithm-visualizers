@@ -29,6 +29,12 @@ button{ font:inherit; cursor:pointer }
 /* header: sort tabs, then the view switch ------------------------------- */
 header.bar{ position:sticky; top:0; z-index:10; background:var(--panel);
             border-top:3px solid var(--red); border-bottom:1px solid var(--lineDark) }
+/* bar across the top: back to the page that lists every visualizer */
+.homeBar{ background:var(--red) }
+.homeBar a{ display:block; padding:8px 16px; color:#fff; font-size:.82rem; font-weight:600;
+            text-decoration:none }
+.homeBar a:hover{ text-decoration:underline }
+.homeBar a:focus-visible{ outline:2px solid #fff; outline-offset:-4px }
 .row1{ display:flex; align-items:stretch; gap:22px; min-height:50px }
 .brand{ display:flex; align-items:center; flex:none; margin:0;
         font-size:.8rem; font-weight:700; letter-spacing:.12em; text-transform:uppercase;
@@ -159,6 +165,7 @@ header.bar{ position:sticky; top:0; z-index:10; background:var(--panel);
 </head>
 <body>
 <header class="bar">
+<nav class="homeBar" aria-label="Site"><a href="../../index.html">&larr; Algorithm visualizers</a></nav>
   <div class="in row1">
     <p class="brand"><img class="logo" src="assets/logo.png" alt="Chico State"
        onerror="this.parentNode.className += ' nologo'; this.parentNode.removeChild(this)">Sorting Labs</p>
