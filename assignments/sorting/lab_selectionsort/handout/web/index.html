@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Selection Sort Visualiser — <your name></title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Controls. Keep every id -- script.js looks each one up by name. -->
+  <header class="top">
+    <h1>Selection Sort Visualiser</h1>
+    <div class="row">
+      <input id="numbers" type="text" value="33, 41, 9, 62, 45, 46, 8, 74, 32, 72, 88, 77, 69, 86, 89, 100">
+      <button id="sortBtn">Sort</button>
+      <button id="pauseBtn" disabled>Pause</button>
+      <button id="resetBtn">Reset</button>
+      <label class="spdWrap" for="speed">
+        Speed
+        <input id="speed" type="range" min="1" max="10" step="1" value="5">
+        <span id="speedLabel">1.0&times;</span>
+      </label>
+      <span class="count">Comparisons <b id="compareCount">0</b></span>
+      <span class="count">Swaps <b id="swapCount">0</b></span>
+    </div>
+    <p id="status" class="status">Ready.</p>
+  </header>
+
+  <!-- The structure panel: the array as bars. Starts empty; draw() fills it. -->
+  <div class="panel structPanel">
+    <div id="stage" class="stage">
+      <div id="boundary" class="boundary"><span class="tag">i</span></div>
+      <div id="barsRow" class="barsRow"></div>
+    </div>
+    <div id="popup" class="popup"></div>
+  </div>
+
+  <div class="midRow">
+  <!-- The workspace: the unsorted region being scanned, and the min tracker. -->
+  <div class="panel work">
+    <div class="wrow">
+      <span class="wlab scn">scan</span>
+      <div id="laneScan" class="wcells"></div>
+      <span class="ptr" id="ptrJ">j = -</span>
+    </div>
+    <div class="wrow out">
+      <span class="wlab dst">min</span>
+      <div id="laneMin" class="wcells"></div>
+      <span class="ptr" id="ptrMin">minIdx = -</span>
+    </div>
+  </div>
+
+  <!-- The state panel: loop state, not a call stack -- i, j and minIdx. -->
+  <div class="panel stackPanel">
+    <h2 class="codeTitle">Loop state</h2>
+    <div id="stack" class="stack"></div>
+  </div>
+  </div>
+
+  <footer class="brand">
+    <img id="brandLogo" class="brandLogo" src="assets/logo.png" alt="Chico State">
+    <div class="brandText">
+      <span class="brandName">Chico State</span>
+      <span class="brandDept">Department of Computer Science &middot; Selection Sort Lab</span>
+    </div>
+  </footer>
+
+</div>
+<script src="script.js"></script>
+</body>
+</html>

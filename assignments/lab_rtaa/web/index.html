@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Real-Time Adaptive A*</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="window">
+  <div class="titlebar">
+    <span class="titleText">Real-Time Adaptive A*</span>
+    <span class="titleBtns"><i>_</i><i>&#9633;</i><i>&times;</i></span>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button role="tab" data-tab="inspector" class="on">Heuristic Inspector</button>
+    <button role="tab" data-tab="bench">Benchmark (browser)</button>
+    <button role="tab" data-tab="cpp">C++ Benchmark</button>
+  </div>
+
+<div class="tabPage" id="page-inspector">
+
+  <!-- toolbar ---------------------------------------------------------------->
+  <div class="toolbar">
+    <label>Map
+      <select id="mapSel">
+        <option value="paper">Paper example (Fig. 3)</option>
+        <option value="r12">Random 12 &times; 12</option>
+        <option value="r20">Random 20 &times; 20</option>
+        <option value="trap">Dead end</option>
+        <option value="custom">Custom</option>
+      </select>
+    </label>
+    <label>Method
+      <select id="methodSel">
+        <option value="rtaa">RTAA*</option>
+        <option value="lrta">LRTA*</option>
+        <option value="astar">Forward A* (no learning)</option>
+      </select>
+    </label>
+    <label>Lookahead
+      <select id="laSel">
+        <option value="1">1</option>
+        <option value="2">2</option>
+        <option value="4">4</option>
+        <option value="8">8</option>
+        <option value="16">16</option>
+        <option value="Infinity" selected>&infin;</option>
+      </select>
+    </label>
+    <label>Ties
+      <select id="tiesSel">
+        <option value="random" selected>larger g, then random</option>
+        <option value="fixed">larger g, then right/down/left/up</option>
+      </select>
+    </label>
+    <label>Moves
+      <select id="movesSel">
+        <option value="4" selected>4-way (paper)</option>
+        <option value="8">8-way, diagonal &radic;2</option>
+      </select>
+    </label>
+    <label>Sees walls within
+      <select id="senseSel">
+        <option value="1" selected>1 cell (paper)</option>
+        <option value="2">2 cells</option>
+        <option value="3">3 cells</option>
+        <option value="5">5 cells</option>
+        <option value="Infinity">the whole map</option>
+      </select>
+    </label>
+    <span class="sep"></span>
+    <button id="firstBtn" title="First step">|&#9664;</button>
+    <button id="prevBtn" title="Previous step (&larr;)">&#9664;</button>
+    <button id="playBtn" class="wide" title="Play / pause (space)">Play</button>
+    <button id="nextBtn" title="Next step (&rarr;)">&#9654;</button>
+    <button id="lastBtn" title="Last step">&#9654;|</button>
+    <span class="sep"></span>
+    <label>Animation
+      <select id="animSel">
+        <option value="2">slow</option>
+        <option value="1" selected>normal</option>
+        <option value="0.5">fast</option>
+        <option value="0">off</option>
+      </select>
+    </label>
+    <label>Colour cells by
+      <select id="colourSel">
+        <option value="search">what this search expanded</option>
+        <option value="learned">how much h has risen</option>
+      </select>
+    </label>
+    <span class="sep"></span>
+    <button id="newMapBtn">New map</button>
+  </div>
+
+  <!-- second toolbar: build your own map ----------------------------------------->
+  <div class="toolbar">
+    <label>Rows <input id="rowsIn" type="number" min="2" max="40" value="12"></label>
+    <label>Columns <input id="colsIn" type="number" min="2" max="40" value="16"></label>
+    <label>Walls <input id="densIn" type="number" min="0" max="45" value="25">%</label>
+    <button id="randBtn">Random</button>
+    <button id="emptyBtn">Empty</button>
+    <span class="sep"></span>
+    <label>Clicking a cell
+      <select id="toolSel">
+        <option value="inspect">shows its history</option>
+        <option value="wall">adds / removes a wall</option>
+        <option value="start">puts the start there</option>
+        <option value="goal">puts the goal there</option>
+      </select>
+    </label>
+    <span id="sizeMsg" class="msg"></span>
+  </div>
+
+  <div class="body">
+
+    <!-- steps listbox -------------------------------------------------------->
+    <fieldset class="group stepsGroup">
+      <legend>Steps</legend>
+      <div id="steps" class="listbox" tabindex="0"></div>
+    </fieldset>
+
+    <!-- the board ------------------------------------------------------------>
+    <div class="centre">
+      <fieldset class="group">
+        <legend id="boardLegend">Board</legend>
+        <div class="sunken boardWrap"><svg id="board" xmlns="http://www.w3.org/2000/svg"></svg></div>
+        <p id="animLine" class="animLine">&nbsp;</p>
+        <div class="key">
+          <span><i class="sw k-start"></i>start</span>
+          <span><i class="sw k-goal"></i>goal</span>
+          <span id="keyClosed"><i class="sw k-closed"></i>expanded this search</span>
+          <span id="keyLearned" hidden><i class="sw k-ramp"></i>h risen by 0 &rarr; <b id="rampMax">max</b></span>
+          <span><i class="sw k-sbar"></i>s&#772;</span>
+          <span><i class="sw k-wall"></i>wall, seen</span>
+          <span><i class="sw k-spotted"></i>wall spotted this step</span>
+          <span><i class="sw k-unseen"></i>wall the agent has not seen yet</span>
+          <span><i class="sw k-trail"></i>trail</span>
+        </div>
+        <p class="hint">Cells show <b>h</b>. During a search: <b>g</b> top-left, <b>f</b> top-right,
+          as in the paper's figures. Click a cell to see its history. <b>Drag the start or the goal</b> to move it.</p>
+      </fieldset>
+
+      <fieldset class="group">
+        <legend id="tableLegend">Heuristic updates</legend>
+        <div class="sunken listview short"><table id="updTable"></table></div>
+      </fieldset>
+    </div>
+
+    <!-- explanation, cell history, checks, totals ----------------------------->
+    <div class="right">
+      <fieldset class="group">
+        <legend>What happened, and why</legend>
+        <div id="why" class="why"></div>
+      </fieldset>
+
+      <fieldset class="group">
+        <legend id="cellLegend">Cell history</legend>
+        <div id="cellChart" class="sunken chart"></div>
+        <div class="sunken listview short"><table id="cellTable"></table></div>
+      </fieldset>
+
+      <fieldset class="group">
+        <legend>Proof checks at this step</legend>
+        <table id="checks" class="checks"></table>
+      </fieldset>
+
+      <fieldset class="group">
+        <legend>Performance on this map</legend>
+        <div class="sunken listview"><table id="perfTable"></table></div>
+      </fieldset>
+    </div>
+  </div>
+
+  <div class="statusbar">
+    <span id="sbStep" class="pane"></span>
+    <span id="sbEp" class="pane"></span>
+    <span id="sbExp" class="pane"></span>
+    <span id="sbCost" class="pane"></span>
+    <span id="sbMsg" class="pane grow"></span>
+  </div>
+</div><!-- /page-inspector -->
+
+<div class="tabPage" id="page-bench" hidden>
+  <div class="benchTop">
+    <div class="benchSide">
+      <fieldset class="group">
+        <legend>Test terrain (Section 8)</legend>
+        <table class="form">
+          <tr><td>Maze size</td><td><input id="bSize" type="number" min="5" max="301" step="2" value="61"> cells square (odd)</td></tr>
+          <tr><td>Mazes</td><td><input id="bMazes" type="number" min="1" max="10000" value="100"></td></tr>
+          <tr><td>Seed</td><td><input id="bSeed" type="number" min="1" value="1"></td></tr>
+          <tr><td>Lookaheads</td><td><input id="bLas" type="text" value="1-89:8, inf" class="wideIn"></td></tr>
+          <tr><td></td><td class="note">e.g. <code>1, 5, 10-40:5, inf</code> &mdash; <code>a-b:k</code> is a to b in steps of k</td></tr>
+          <tr><td>Ties</td><td><select id="bTies"><option value="random" selected>larger g, then random (Section 8)</option>
+            <option value="fixed">larger g, then right/down/left/up</option></select></td></tr>
+          <tr><td>Methods</td><td>
+            <label class="chk"><input type="checkbox" id="bRtaa" checked> RTAA*</label>
+            <label class="chk"><input type="checkbox" id="bLrta" checked> LRTA*</label>
+            <label class="chk"><input type="checkbox" id="bAstar" checked> Forward A*</label></td></tr>
+        </table>
+        <div class="btnRow">
+          <button id="bRun" class="wide">Run</button>
+          <button id="bStop" class="wide" disabled>Stop</button>
+          <button id="bPaper">Paper settings</button>
+          <button id="bQuick">Quick</button>
+          <button id="bSave" disabled title="Keep this run on the server for the C++ tab to compare against">Save for comparison</button>
+        </div>
+        <p id="bEstimate" class="note"></p>
+      </fieldset>
+
+      <fieldset class="group">
+        <legend>Progress</legend>
+        <div class="progress sunken"><div id="bBar"></div></div>
+        <p id="bProgress" class="note">Not run yet.</p>
+      </fieldset>
+
+      <fieldset class="group">
+        <legend>What the paper did</legend>
+        <p class="note">2,500 solvable 151 &times; 151 mazes carved by depth-first search, start and goal on random
+          cells, terrain unknown to the agent, Manhattan h, binary heaps, ties to larger g. RTAA* and LRTA*
+          at lookaheads 1, 9, &hellip; 89 and &infin;, against forward A*, backward A* and D* Lite.
+          This window runs the first three with the same code as the inspector. Times are this browser&rsquo;s,
+          so compare shapes, not microseconds.</p>
+      </fieldset>
+    </div>
+
+    <fieldset class="group benchCharts">
+      <legend id="figLegend">Figure 9 &mdash; per maze, against lookahead</legend>
+      <div class="chartKey" id="chartKey"></div>
+      <div class="multiples">
+        <div class="mult"><div class="mTitle">Cell expansions (b)</div><div class="sunken mChart" id="figExp"></div></div>
+        <div class="mult"><div class="mTitle">Trajectory cost (d)</div><div class="sunken mChart" id="figCost"></div></div>
+        <div class="mult"><div class="mTitle">Search time, &micro;s (f)</div><div class="sunken mChart" id="figTime"></div></div>
+      </div>
+      <p class="note">One axis per measure. &infin; is drawn after a break at the right. Hover a chart for values.</p>
+    </fieldset>
+  </div>
+
+  <fieldset class="group">
+    <legend id="t1Legend">Table 1 &mdash; averaged over the mazes; &plusmn; is the standard deviation of the mean</legend>
+    <div class="sunken listview tall"><table id="t1"></table></div>
+  </fieldset>
+
+  <div class="benchBottom">
+    <fieldset class="group">
+      <legend>Under a time budget (Section 8)</legend>
+      <p class="note">Give each method the same time allowance and let it use the lookahead with the cheapest
+        route that fits. This is how the paper compares them.</p>
+      <div class="toolbarIn">
+        <label>Budget per <select id="bPer"><option value="search">search</option><option value="move">move</option></select></label>
+        <input id="bBudget" type="range" min="0" max="1000" value="500" class="budget">
+        <span id="bBudgetVal" class="budgetVal"></span>
+      </div>
+      <div id="bBudgetOut" class="budgetOut"></div>
+    </fieldset>
+
+    <fieldset class="group">
+      <legend>Findings &mdash; the paper&rsquo;s claims, checked against this run</legend>
+      <table id="bFindings" class="checks"></table>
+    </fieldset>
+  </div>
+</div><!-- /page-bench -->
+
+<div class="tabPage" id="page-cpp" hidden>
+  <div class="benchTop">
+    <div class="benchSide">
+      <fieldset class="group">
+        <legend>Run the C++ engine (paper-faithful)</legend>
+        <table class="form">
+          <tr><td>Maze size</td><td><input id="cSize" type="number" min="5" max="301" step="2" value="151"> cells square (odd)</td></tr>
+          <tr><td>Mazes</td><td><input id="cMazes" type="number" min="1" max="10000" value="100"></td></tr>
+          <tr><td>Seed</td><td><input id="cSeed" type="number" min="1" value="1"></td></tr>
+          <tr><td>Lookaheads</td><td><input id="cLas" type="text" value="1-89:8, inf" class="wideIn"></td></tr>
+          <tr><td>Ties</td><td><select id="cTies"><option value="random" selected>larger g, then random (Section 8)</option>
+            <option value="fixed">larger g, then right/down/left/up</option></select></td></tr>
+          <tr><td>Methods</td><td>
+            <label class="chk"><input type="checkbox" id="cRtaa" checked> RTAA*</label>
+            <label class="chk"><input type="checkbox" id="cLrta" checked> LRTA*</label>
+            <label class="chk"><input type="checkbox" id="cAstar" checked> Forward A*</label></td></tr>
+        </table>
+        <div class="btnRow">
+          <button id="cRun" class="wide">Run</button>
+          <button id="cStop" class="wide" disabled>Stop</button>
+          <button id="cPaper">Paper settings</button>
+          <button id="cQuick">Quick</button>
+        </div>
+        <p id="cEstimate" class="note"></p>
+        <p class="note">Always the paper&rsquo;s setting: 4-way moves, the agent sees its four neighbours, Manhattan h,
+          binary heap, ties to larger g and then as chosen above. The same mazes as the browser engine for the same seed, so the two can be
+          compared run by run.</p>
+      </fieldset>
+
+      <fieldset class="group">
+        <legend>Progress</legend>
+        <div class="progress sunken"><div id="cBar"></div></div>
+        <p id="cProgress" class="note">Idle.</p>
+      </fieldset>
+    </div>
+
+    <fieldset class="group benchCharts">
+      <legend>Executions &mdash; pick A to inspect, B to compare against</legend>
+      <div class="sunken listview"><table id="cRuns"></table></div>
+      <div class="btnRow">
+        <button id="cRefresh">Refresh</button>
+        <button id="cOpen">Open results file&hellip;</button>
+        <input id="cFile" type="file" accept=".json,application/json" hidden>
+        <button id="cVerify" title="Re-run A's runs in the browser engine and check every count matches">Verify A against JavaScript</button>
+        <label>first <input id="cVerifyN" type="number" min="1" value="10"> mazes</label>
+      </div>
+      <p id="cListNote" class="note"></p>
+    </fieldset>
+  </div>
+
+  <fieldset class="group">
+    <legend id="cFigLegend">Figure 9 &mdash; execution A</legend>
+    <div class="chartKey" id="cKey"></div>
+    <div class="multiples">
+      <div class="mult"><div class="mTitle">Cell expansions (b)</div><div class="sunken mChart" id="cFigExp"></div></div>
+      <div class="mult"><div class="mTitle">Trajectory cost (d)</div><div class="sunken mChart" id="cFigCost"></div></div>
+      <div class="mult"><div class="mTitle">Search time, &micro;s (f)</div><div class="sunken mChart" id="cFigTime"></div></div>
+    </div>
+  </fieldset>
+
+  <fieldset class="group">
+    <legend id="cT1Legend">Table 1 &mdash; execution A</legend>
+    <div class="sunken listview tall"><table id="cT1"></table></div>
+  </fieldset>
+
+  <div class="benchBottom">
+    <fieldset class="group">
+      <legend>Under a time budget (Section 8)</legend>
+      <div class="toolbarIn">
+        <label>Budget per <select id="cPer"><option value="search">search</option><option value="move">move</option></select></label>
+        <input id="cBudget" type="range" min="0" max="1000" value="500" class="budget">
+        <span id="cBudgetVal" class="budgetVal"></span>
+      </div>
+      <div id="cBudgetOut" class="budgetOut"></div>
+    </fieldset>
+    <fieldset class="group">
+      <legend>Findings &mdash; the paper&rsquo;s claims, checked against A</legend>
+      <table id="cFindings" class="checks"></table>
+    </fieldset>
+  </div>
+
+  <fieldset class="group">
+    <legend id="cCmpLegend">A against B</legend>
+    <p id="cCmpNote" class="note">Pick a second execution as B.</p>
+    <div class="sunken listview"><table id="cCompare"></table></div>
+  </fieldset>
+
+  <div class="runsRow">
+    <fieldset class="group">
+      <legend id="cRunLegend">Every run of A</legend>
+      <div class="toolbarIn">
+        <label>Show <select id="cRunCfg"></select></label>
+        <label>Sort by <select id="cRunSort">
+          <option value="maze">maze</option>
+          <option value="2">expansions</option>
+          <option value="3">searches</option>
+          <option value="4">cost</option>
+          <option value="5">search time</option>
+          <option value="usps">&micro;s per search</option>
+        </select></label>
+        <span class="sep"></span>
+        <button id="cPrev">&#9664;</button><span id="cPage" class="pageInfo"></span><button id="cNext">&#9654;</button>
+      </div>
+      <div class="sunken listview tall"><table id="cRunTable"></table></div>
+    </fieldset>
+
+    <div>
+      <fieldset class="group">
+        <legend id="cMazeLegend">One maze</legend>
+        <div class="sunken listview"><table id="cMazeTable"></table></div>
+        <div class="btnRow"><button id="cInspect" disabled>Open this maze in the inspector</button></div>
+        <p id="cMazeNote" class="note"></p>
+      </fieldset>
+      <fieldset class="group">
+        <legend id="cHistLegend">Spread across mazes</legend>
+        <div class="toolbarIn">
+          <label>Measure <select id="cHistMetric">
+            <option value="4">trajectory cost</option>
+            <option value="2">expansions</option>
+            <option value="usps">&micro;s per search</option>
+          </select></label>
+        </div>
+        <div class="sunken mChart short" id="cHist"></div>
+      </fieldset>
+    </div>
+  </div>
+</div><!-- /page-cpp -->
+</div><!-- /window -->
+
+<script src="rtaa.js"></script>
+<script src="app.js"></script>
+<script src="bench.js"></script>
+<script src="benchui.js"></script>
+<script src="cppui.js"></script>
+</body>
+</html>

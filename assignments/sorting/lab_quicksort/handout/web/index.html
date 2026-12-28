@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quick Sort Visualiser — <your name></title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Controls. You may add to this, but keep the ids: script.js looks them up. -->
+  <header class="top">
+    <h1>Quick Sort Visualiser</h1>
+    <div class="row">
+      <input id="numbers" type="text" value="33, 41, 9, 62, 45, 46, 8, 74, 32, 72">
+      <button id="sortBtn">Sort</button>
+      <button id="pauseBtn" disabled>Pause</button>
+      <button id="resetBtn">Reset</button>
+      <label class="spdWrap" for="speed">
+        Speed
+        <input id="speed" type="range" min="1" max="10" step="1" value="5">
+        <span id="speedLabel">1.0&times;</span>
+      </label>
+      <span class="counters">
+        <span class="count">Comparisons <b id="comparisons">0</b></span>
+        <span class="count">Swaps <b id="swaps">0</b></span>
+        <span class="count">Max depth <b id="maxDepth">0</b></span>
+      </span>
+    </div>
+    <p id="status" class="status">Ready.</p>
+  </header>
+
+  <!-- The structure panel: the recursion tree. Your draw goes in here; it
+       starts empty. -->
+  <div class="panel treePanel">
+    <div id="stage" class="stage"></div>
+    <div id="popup" class="popup"></div>
+  </div>
+
+  <!-- The workspace: the Lomuto partition lane over v[lo..hi], and the call
+       stack. Both are wired and ready for your algorithm to drive. -->
+  <div class="midRow">
+  <div class="panel work">
+    <div class="wrow">
+      <span class="wlab dst">v[lo..hi]</span>
+      <div id="laneSlice" class="wcells"></div>
+      <span class="ptr" id="ptrI">i = --</span>
+      <span class="ptr" id="ptrJ">j = --</span>
+    </div>
+    <div class="wrow out">
+      <span class="wlab dst">pivot</span>
+      <span class="ptr" id="ptrPivot">--</span>
+    </div>
+  </div>
+
+  <div class="panel stackPanel">
+    <h2 class="codeTitle">Call stack</h2>
+    <div id="stack" class="stack"></div>
+  </div>
+  </div>
+
+  <footer class="brand">
+    <img id="brandLogo" class="brandLogo" src="assets/logo.png" alt="Chico State">
+    <div class="brandText">
+      <span class="brandName">Chico State</span>
+      <span class="brandDept">Department of Computer Science &middot; Quick Sort Lab</span>
+    </div>
+  </footer>
+
+</div>
+<script src="script.js"></script>
+</body>
+</html>

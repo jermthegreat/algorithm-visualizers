@@ -1,0 +1,231 @@
+/* Chico State — white and red.
+   Chico Red #9D2235 is the only colour; everything else is a neutral.
+   Light only: this is a projected teaching page, so it does not follow the
+   system theme. */
+
+:root{
+  --red:#9D2235;
+  --redDark:#7A1A29;
+  --redTint:#FBECEF;        /* wash behind anything currently running */
+  --redEdge:#E8C3CB;
+
+  --paper:#F6F6F5;          /* page */
+  --panel:#FFFFFF;          /* cards */
+  --ink:#1B1B1B;
+  --muted:#77797A;
+  --faint:#A6A8A9;
+  --line:#E3E3E1;
+  --lineDark:#CFCFCC;
+
+  --moveTime:.33s;
+  --barGap:3px;
+  --barFont:11px;
+}
+
+*{ box-sizing:border-box }
+body{
+  margin:0; background:var(--paper); color:var(--ink);
+  font:14px/1.5 "Montserrat",Arial,Helvetica,sans-serif;
+}
+.wrap{ max-width:1220px; margin:0 auto; padding:14px 16px 18px }
+
+h1{
+  font-size:1rem; margin:0 0 8px; letter-spacing:.1em; font-weight:700;
+  text-transform:uppercase; color:var(--red);
+}
+h1::before{
+  content:""; display:inline-block; width:4px; height:14px; margin-right:9px;
+  background:var(--red); vertical-align:-2px;
+}
+
+.panel{
+  background:var(--panel); border:1px solid var(--line);
+  border-top:2px solid var(--red); padding:10px 12px; margin:0 0 10px;
+}
+.codeTitle{
+  font-size:.62rem; text-transform:uppercase; letter-spacing:.12em;
+  color:var(--red); margin:0 0 7px; font-weight:700;
+}
+
+/* controls ---------------------------------------------------------------- */
+.top{ margin:0 0 10px }
+.row{ display:flex; gap:8px; align-items:center; flex-wrap:wrap }
+input[type=text]{
+  flex:1 1 360px; padding:6px 9px; border:1px solid var(--lineDark);
+  background:var(--panel); color:var(--ink);
+  font:12.5px ui-monospace,Menlo,monospace;
+}
+input[type=text]:focus{ outline:2px solid var(--red); outline-offset:-1px }
+button{
+  font:inherit; font-size:.8rem; font-weight:600; padding:6px 13px;
+  border:1px solid var(--lineDark); background:var(--panel); color:var(--ink);
+  cursor:pointer;
+}
+button:hover:not(:disabled){ border-color:var(--red); color:var(--red) }
+button:disabled{ opacity:.4; cursor:default }
+button:focus-visible{ outline:2px solid var(--red); outline-offset:2px }
+#sortBtn{ background:var(--red); border-color:var(--red); color:#fff }
+#sortBtn:hover:not(:disabled){ background:var(--redDark); border-color:var(--redDark); color:#fff }
+.spdWrap{
+  display:flex; align-items:center; gap:6px; white-space:nowrap;
+  font-size:.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:.07em;
+}
+.spdWrap input[type=range]{ width:92px; accent-color:var(--red) }
+#speedLabel{
+  font:11px ui-monospace,Menlo,monospace; color:var(--ink);
+  min-width:32px; text-align:right; font-variant-numeric:tabular-nums;
+}
+.count{
+  margin-left:8px; font-size:.72rem; color:var(--muted);
+  text-transform:uppercase; letter-spacing:.07em; white-space:nowrap;
+}
+.count:first-of-type{ margin-left:auto }
+.count b{ color:var(--red); font-size:1.05rem; font-variant-numeric:tabular-nums; margin-left:4px }
+.status{ color:var(--muted); font-size:.78rem; margin:7px 0 0 }
+
+/* the structure panel: the array as bars, sorted prefix growing from the left */
+.structPanel{ padding:10px 10px 4px; position:relative }
+.stage{ position:relative; min-height:190px }
+.barsRow{
+  display:flex; align-items:flex-end; gap:var(--barGap);
+  height:160px; position:relative; z-index:2;
+}
+.bar{
+  flex:1 1 0; min-width:0; display:flex; flex-direction:column;
+  align-items:center; justify-content:flex-end;
+  transition:height var(--moveTime) ease, background .2s, border-color .2s, opacity .2s;
+}
+.bar .v{
+  font:var(--barFont)/1.3 ui-monospace,Menlo,monospace; color:var(--muted);
+  font-variant-numeric:tabular-nums; margin-bottom:2px; transition:color .2s;
+}
+.bar .fill{
+  width:100%; background:var(--panel); border:1px solid var(--lineDark);
+  border-bottom:none; transition:height var(--moveTime) ease, background .18s ease,
+              border-color .18s ease, box-shadow .18s ease, opacity .18s ease;
+}
+/* the unsorted remainder reads as one region: a faint shared wash */
+.bar.unsorted .fill{ background:var(--panel) }
+/* the sorted prefix, locked in from the left */
+.bar.sorted .fill{ background:var(--redTint); border-color:var(--red) }
+.bar.sorted .v{ color:var(--ink) }
+/* the scan position j sweeping across the unsorted region */
+.bar.scan .fill{ border-color:var(--red); border-width:2px; box-shadow:inset 0 0 0 1px var(--redTint) }
+.bar.scan .v{ color:var(--ink); font-weight:700 }
+/* the current-minimum tracker, a steady-state mark -- a second signal by
+   border style, not a second colour */
+.bar.min .fill{ border-color:var(--red); border-style:dashed; border-width:2px }
+.bar.min .v{ color:var(--red); font-weight:700 }
+/* the moment minIdx changes: filled solid and briefly larger, so the rare
+   improvement reads as an event instead of blending into the scan */
+.bar.newmin .fill{ background:var(--red); border-color:var(--red) }
+.bar.newmin .v{ color:var(--red); font-weight:700 }
+.bar.newmin{ transform:scale(1.04); }
+
+/* the boundary between sorted and unsorted, tracking i */
+.boundary{
+  position:absolute; top:0; bottom:22px; width:0; z-index:1;
+  border-left:1px dashed var(--redEdge); transition:left var(--moveTime) ease;
+  pointer-events:none;
+}
+.boundary .tag{
+  position:absolute; top:-2px; left:2px; font:10px/1 ui-monospace,Menlo,monospace;
+  color:var(--red); font-weight:700; background:var(--paper); padding:0 3px;
+}
+
+/* the comparison popup ---------------------------------------------------- */
+.popup{
+  position:absolute; left:50%; top:6px; transform:translate(-50%,-12px) scale(.9);
+  background:var(--red); color:#fff; border-radius:3px; padding:8px 16px;
+  font:15px/1.25 ui-monospace,Menlo,monospace; font-weight:700;
+  box-shadow:0 5px 16px rgba(0,0,0,.15); pointer-events:none; z-index:20;
+  opacity:0; transition:opacity .15s ease, transform .15s ease; white-space:nowrap;
+}
+.popup.show{ opacity:1; transform:translate(-50%,0) scale(1) }
+.popup .verdict{ display:block; font-size:11px; font-weight:600; margin-top:3px; opacity:.85 }
+
+/* workspace and loop state ------------------------------------------------- */
+.midRow{ display:grid; grid-template-columns:1fr 250px; gap:10px; align-items:start }
+.midRow .panel{ margin:0 0 10px }
+/* Same auto-min-width trap as .wcells, one level up: a grid item's default
+   minimum is its content size too, so without this the 1fr track would
+   rather widen the whole row than let the lane inside scroll. */
+.work{ padding:9px 12px; position:relative; min-width:0 }
+.wrow{ display:flex; align-items:center; gap:8px; margin:0 0 4px; min-height:26px }
+.wrow.out{ margin-top:6px; padding-top:6px; border-top:1px solid var(--line) }
+.wlab{
+  font:12px/1 ui-monospace,Menlo,monospace; font-weight:700; width:32px;
+  text-align:center; flex:none; color:var(--muted);
+}
+.wlab.scn{ color:var(--red) }
+.wlab.dst{ color:var(--ink) }
+.wcells{
+  display:flex; gap:2px; flex-wrap:nowrap; min-height:24px; flex:1 1 auto;
+  /* a flex item's automatic min-width is its content size, which defeats
+     overflow-x below at n=64 (dozens of cells would rather blow out the
+     panel than scroll) -- min-width:0 lets it actually shrink to fit. */
+  min-width:0;
+  overflow-x:auto; padding-bottom:2px;
+}
+.wcell{
+  min-width:26px; padding:3px 5px; text-align:center;
+  border:1px solid var(--lineDark); background:var(--panel); color:var(--muted);
+  font:11px/1.3 ui-monospace,Menlo,monospace; font-variant-numeric:tabular-nums;
+  transition:all var(--moveTime) ease;
+}
+.wcell.arr{ color:var(--ink) }
+.wcell.head{ background:var(--red); color:#fff; border-color:var(--red); font-weight:700 }
+.wcell.used{ opacity:.25 }
+.wcell.empty{ border-style:dotted; color:transparent; background:var(--paper) }
+/* the min-tracker cell: dashed while merely held, solid the instant it changes */
+.wcell.min{ border-style:dashed; border-color:var(--red); border-width:2px; color:var(--ink); font-weight:700 }
+.wcell.min.changed{ background:var(--red); border-style:solid; color:#fff }
+.ptr{
+  font:11px/1 ui-monospace,Menlo,monospace; color:var(--muted); min-width:64px;
+  text-align:right; flex:none; font-variant-numeric:tabular-nums;
+}
+.mover{
+  position:absolute; z-index:30; padding:3px 5px; background:var(--red); color:#fff;
+  font:11px/1.3 ui-monospace,Menlo,monospace; font-weight:700; pointer-events:none;
+  transition:left .28s cubic-bezier(.4,.8,.3,1), top .28s cubic-bezier(.4,.8,.3,1);
+}
+
+.stackPanel{ padding:9px 10px }
+.stack{
+  display:flex; flex-direction:column-reverse; gap:2px;
+  max-height:118px; overflow-y:auto; font:11px/1.35 ui-monospace,Menlo,monospace;
+}
+.frame{
+  display:flex; align-items:center; gap:5px; padding:2px 5px;
+  border:1px solid transparent; color:var(--muted); white-space:nowrap;
+  transition:background .15s, color .15s, border-color .15s;
+}
+.frame .arrow{ width:12px; flex:none; color:transparent }
+.frame.top{ background:var(--red); color:#fff; border-color:var(--red); font-weight:700 }
+.frame.top .arrow{ color:#fff }
+.frame.merging{ background:var(--redTint); border-color:var(--redEdge); color:var(--red) }
+.frame .lvl{ opacity:.6 }
+.stack .empty{ color:var(--faint); font-style:italic; padding:4px 5px }
+
+/* footer ------------------------------------------------------------------ */
+.brand{
+  display:flex; align-items:center; gap:14px;
+  margin:12px 0 0; padding:11px 2px 0; border-top:2px solid var(--red);
+}
+.brandLogo{ height:36px; width:auto; display:block; flex:none }
+.brandLogo.missing{ display:none }
+.brandText{ display:flex; flex-direction:column; gap:1px; line-height:1.25 }
+.brandName{
+  font-weight:700; text-transform:uppercase; letter-spacing:.1em;
+  font-size:.82rem; color:var(--red);
+}
+.brandDept{ font-size:.68rem; color:var(--muted); letter-spacing:.03em }
+.brandMark{
+  flex:none; width:36px; height:36px; background:var(--red); color:#fff;
+  display:none; align-items:center; justify-content:center;
+  font-weight:700; font-size:15px; letter-spacing:.04em;
+}
+.brandMark.show{ display:flex }
+
+@media(max-width:820px){ .midRow{ grid-template-columns:1fr } }
+@media(prefers-reduced-motion:reduce){ *{ transition:none!important; animation:none!important } }

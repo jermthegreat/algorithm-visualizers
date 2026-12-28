@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Threads, Memory and Locks</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="window">
+  <div class="titlebar">
+    <span class="titleText">Threads, Memory and Locks &mdash; parallel_sum (Rust)</span>
+    <span class="titleBtns"><i>_</i><i>&#9633;</i><i>&times;</i></span>
+  </div>
+
+  <div class="toolbar">
+    <label>Run
+      <select id="runSel"></select>
+    </label>
+    <button id="openBtn" title="A file written by: cargo run --release -- --trace run.json">Open trace&hellip;</button>
+    <input id="fileIn" type="file" accept=".json,application/json" hidden>
+    <span class="sep"></span>
+    <button id="firstBtn" title="First step (Home)">|&#9664;</button>
+    <button id="prevBtn" title="Previous step (&larr;)">&#9664;</button>
+    <button id="playBtn" class="wide" title="Play / pause (space)">Play</button>
+    <button id="nextBtn" title="Next step (&rarr;)">&#9654;</button>
+    <button id="lastBtn" title="Last step (End)">&#9654;|</button>
+    <span class="sep"></span>
+    <label>Follow
+      <select id="followSel" title="Step through one thread's code alone"></select>
+    </label>
+    <label>Speed
+      <select id="speedSel">
+        <option value="1400">slow</option>
+        <option value="700" selected>normal</option>
+        <option value="300">fast</option>
+      </select>
+    </label>
+    <span class="sep"></span>
+    <button id="runBtn" title="Checks, findings and timings for this run">This run&hellip;</button>
+    <span id="loadMsg" class="msg"></span>
+  </div>
+
+  <div class="body">
+
+    <fieldset class="group stepsGroup">
+      <legend>Steps</legend>
+      <div id="steps" class="listbox" tabindex="0"></div>
+    </fieldset>
+
+    <fieldset class="group codeGroup">
+      <legend id="codeLegend">The code being traced</legend>
+      <div id="code" class="sunken code"></div>
+      <p class="hint"><b>&#9658;</b> and the yellow bar mark the line the selected step ran, with what it did beside it.
+        Each tag is where a thread is now; a hatched tag is a thread asleep, waiting for a lock or a join.
+        Pick a thread under <b>Follow</b> to step through its code alone.</p>
+    </fieldset>
+
+    <div class="centre">
+      <fieldset class="group">
+        <legend>Threads &mdash; breaking off from main, waiting, holding locks, joining back</legend>
+        <div class="sunken"><svg id="timeline" class="pic" xmlns="http://www.w3.org/2000/svg"></svg></div>
+        <div class="key">
+          <span><i class="sw k-run"></i>running</span>
+          <span><i class="sw k-read"></i>holds a read lock</span>
+          <span><i class="sw k-write"></i>holds the write lock</span>
+          <span><i class="sw k-mutex"></i>holds the mutex</span>
+          <span><i class="sw k-wait"></i>waiting (asleep)</span>
+          <span><span class="k-lost">&times;</span> overwrote another thread&rsquo;s update</span>
+        </div>
+        <p class="hint">Time runs left to right, in milliseconds. Click anywhere on it to jump to that moment.</p>
+      </fieldset>
+
+      <fieldset class="group">
+        <legend id="memLegend">Memory</legend>
+        <div class="sunken"><svg id="memory" class="pic" xmlns="http://www.w3.org/2000/svg"></svg></div>
+        <div class="key">
+          <span><i class="sw k-read"></i>being read</span>
+          <span><i class="sw k-write"></i>being written</span>
+          <span><i class="sw k-flash"></i>changed at this step</span>
+          <span><i class="sw k-wait"></i>a thread waiting for this lock</span>
+        </div>
+        <p class="hint">Addresses are the real ones from the recorded run. Every stack is private to its
+          thread; everything a thread shares sits on the heap and is reached through an <b>Arc</b> pointer.</p>
+      </fieldset>
+    </div>
+
+    <div class="right">
+      <fieldset class="group">
+        <legend>What happened, and why</legend>
+        <div id="why" class="why"></div>
+      </fieldset>
+
+    </div>
+  </div>
+
+  <div class="statusbar">
+    <span id="sbStep" class="pane"></span>
+    <span id="sbTime" class="pane"></span>
+    <span id="sbThreads" class="pane"></span>
+    <span id="sbMsg" class="pane grow"></span>
+  </div>
+</div>
+
+<!-- "This run": a floating window, opened and closed from the toolbar. It does
+     not block the page, so stepping goes on while it is open. -->
+<div id="runDlg" class="dialog" role="dialog" aria-labelledby="runDlgTitle" hidden>
+  <div class="titlebar" id="runDlgBar">
+    <span class="titleText" id="runDlgTitle">This run</span>
+    <span class="titleBtns"><button id="runDlgX" class="tbtn" title="Close (Esc)">&times;</button></span>
+  </div>
+  <div class="dlgBody">
+    <fieldset class="group">
+      <legend>Checks and findings</legend>
+      <table id="findings" class="checks"></table>
+    </fieldset>
+    <fieldset class="group">
+      <legend>Time per thread</legend>
+      <div class="sunken listview"><table id="timeTable"></table></div>
+    </fieldset>
+    <fieldset class="group">
+      <legend>What the program printed</legend>
+      <pre id="stdout" class="sunken out"></pre>
+    </fieldset>
+    <div class="dlgBtns"><button id="runDlgClose" class="wide">Close</button></div>
+  </div>
+</div>
+
+<script src="runs.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

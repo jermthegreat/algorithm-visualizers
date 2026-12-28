@@ -1,0 +1,234 @@
+/* Classic Windows (2000-era) look, as in lab_rtaa: one grey face colour, 1px
+   bevels, Tahoma 11px, navy selection. No rounded corners, no shadows. Light
+   only, on purpose -- the look is the point. The lock colours are from the
+   old 16-colour palette: teal for a read lock, navy for a write lock, maroon
+   for a mutex, grey hatching for a thread that is waiting. */
+
+:root{
+  --face:#d4d0c8;
+  --hi:#ffffff;
+  --lo:#808080;
+  --dk:#404040;
+  --ink:#000000;
+  --sel:#0a246a;
+  --selInk:#ffffff;
+  --win:#ffffff;
+  --muted:#5a5a5a;
+  --good:#006400;
+  --bad:#b00000;
+  --read:#9fd3d3;
+  --readLine:#008080;
+  --write:#000080;
+  --mutex:#800000;
+  --font: Tahoma, "MS Sans Serif", Geneva, Verdana, sans-serif;
+  --mono: "Courier New", Courier, monospace;
+}
+
+*{ box-sizing:border-box }
+html,body{ margin:0; background:#3a6ea5; color:var(--ink); font:11px/1.35 var(--font) }
+body{ padding:6px }
+
+/* window chrome -------------------------------------------------------------- */
+.window{
+  margin:0 auto; background:var(--face); min-height:calc(100vh - 12px);
+  border:1px solid; border-color:var(--face) var(--dk) var(--dk) var(--face);
+  box-shadow:inset 1px 1px 0 var(--hi), inset -1px -1px 0 var(--lo);
+  padding:3px;
+}
+.titlebar{
+  display:flex; align-items:center; justify-content:space-between;
+  height:20px; padding:0 3px 0 5px; color:#fff; font-weight:bold;
+  background:linear-gradient(90deg, #0a246a, #a6caf0);
+}
+.titleBtns i{
+  display:inline-block; width:16px; height:14px; margin-left:2px;
+  background:var(--face); color:#000; font:bold 9px/12px var(--font); text-align:center; font-style:normal;
+  border:1px solid; border-color:var(--hi) var(--dk) var(--dk) var(--hi);
+}
+.toolbar{
+  display:flex; flex-wrap:wrap; align-items:center; gap:6px;
+  padding:5px 4px; border-bottom:1px solid var(--lo); box-shadow:0 1px 0 var(--hi);
+}
+.toolbar label{ display:flex; align-items:center; gap:4px }
+.sep{ width:2px; height:20px; border-left:1px solid var(--lo); border-right:1px solid var(--hi); margin:0 3px }
+
+/* controls --------------------------------------------------------------------- */
+button{
+  font:11px var(--font); color:var(--ink); background:var(--face);
+  min-width:26px; height:23px; padding:0 8px;
+  border:1px solid; border-color:var(--hi) var(--dk) var(--dk) var(--hi);
+  box-shadow:inset -1px -1px 0 var(--lo), inset 1px 1px 0 #e8e6e0;
+  cursor:default;
+}
+button.wide{ min-width:60px }
+button:active, button.down{
+  border-color:var(--dk) var(--hi) var(--hi) var(--dk);
+  box-shadow:inset 1px 1px 0 var(--lo); padding:1px 7px 0 9px;
+}
+button:focus-visible{ outline:1px dotted #000; outline-offset:-4px }
+select{
+  font:11px var(--font); height:21px; background:var(--win); color:var(--ink);
+  border:1px solid; border-color:var(--lo) var(--hi) var(--hi) var(--lo);
+  box-shadow:inset 1px 1px 0 var(--dk);
+}
+.msg{ color:var(--bad) }
+
+/* layout ------------------------------------------------------------------------- */
+/* The code and the explanation of its current line sit side by side across
+   the top, like a debugger's source pane; the pictures get the full width
+   under them. The explanation takes the code's height and scrolls inside it,
+   so a long one never pushes the pictures down. */
+.body{
+  display:grid; gap:0 6px; padding:6px 4px; align-items:start;
+  grid-template-columns:250px minmax(0,1fr) minmax(280px,380px);
+  grid-template-areas:"steps code right" "steps centre centre";
+}
+.stepsGroup{ grid-area:steps; align-self:stretch }
+.codeGroup{ grid-area:code; min-width:0 }
+.centre{ grid-area:centre; min-width:0 }
+.right{ grid-area:right; min-width:0; align-self:stretch; contain:size; display:flex; flex-direction:column }
+.right > .group{ flex:1; min-height:0; display:flex; flex-direction:column }
+.right .why{ flex:1; min-height:0; overflow:auto }
+@media (max-width:1100px){
+  .body{ grid-template-columns:220px minmax(0,1fr); grid-template-areas:"steps code" "steps right" "centre centre" }
+  .right{ contain:none }
+}
+
+.group{
+  margin:0 0 6px; padding:6px 8px 8px; min-width:0;
+  border:1px solid; border-color:var(--lo) var(--hi) var(--hi) var(--lo);
+  box-shadow:inset 1px 1px 0 var(--hi), 1px 1px 0 var(--lo) inset;
+}
+.group legend{ padding:0 3px }
+.sunken{
+  background:var(--win);
+  border:1px solid; border-color:var(--lo) var(--hi) var(--hi) var(--lo);
+  box-shadow:inset 1px 1px 0 var(--dk);
+}
+
+/* steps listbox ---------------------------------------------------------------- */
+.listbox{
+  height:calc(100vh - 128px); min-height:320px; overflow-y:auto; background:var(--win); outline:none;
+  border:1px solid; border-color:var(--lo) var(--hi) var(--hi) var(--lo);
+  box-shadow:inset 1px 1px 0 var(--dk);
+}
+.listbox div{ padding:1px 4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.listbox div.sel{ background:var(--sel); color:var(--selInk) }
+.listbox:focus div.sel{ outline:1px dotted #fff; outline-offset:-1px }
+.listbox .num{ display:inline-block; width:44px; color:var(--muted); font-variant-numeric:tabular-nums }
+.listbox .who{ display:inline-block; width:30px; font-weight:bold }
+.listbox div.sel .num{ color:#c8d0e8 }
+.listbox div.wait{ color:#505050 }
+.listbox div.lost{ color:var(--bad) }
+.listbox div.sel.lost, .listbox div.sel.wait{ color:var(--selInk) }
+
+/* the two pictures --------------------------------------------------------------- */
+.pic{ display:block; width:100%; max-width:1400px; height:auto; margin:0 auto }
+.pic text{ font-family:var(--font); font-size:11px }
+.pic .mono{ font-family:var(--mono); font-size:10px }
+.pic .muted{ fill:var(--muted) }
+.pic .bold{ font-weight:bold }
+.pic .click{ cursor:pointer }
+.key{ display:flex; flex-wrap:wrap; gap:4px 14px; margin-top:6px }
+.key .sw{ display:inline-block; width:14px; height:10px; margin-right:4px; vertical-align:-1px; border:1px solid #000 }
+.k-run{ border:0 !important; border-top:2px solid #000 !important; height:6px !important; vertical-align:1px !important }
+.k-read{ background:var(--read); border-color:var(--readLine) !important }
+.k-write{ background:var(--write) }
+.k-mutex{ background:var(--mutex) }
+.k-wait{ background:repeating-linear-gradient(45deg,#fff 0 2px,#909090 2px 4px); border-style:dashed !important }
+.k-flash{ background:#fff; outline:2px solid #ffd800; outline-offset:-3px }
+.k-lost{ color:var(--bad); font-weight:bold }
+.hint{ margin:5px 0 0; color:var(--muted) }
+
+/* explanation --------------------------------------------------------------------- */
+.why{ min-height:170px }
+.why p{ margin:0 0 6px }
+.why .head{ font-weight:bold; margin-bottom:4px }
+.why code{ font:11px var(--mono) }
+.why .eq{
+  display:block; margin:4px 0 6px; padding:3px 8px; background:var(--win); white-space:pre-wrap;
+  font:11px/1.45 var(--mono);
+  border:1px solid; border-color:var(--lo) var(--hi) var(--hi) var(--lo);
+}
+.why .eq .no{ color:var(--muted) }
+.why .aside{ color:#303030; border-left:2px solid var(--lo); padding-left:6px }
+.why .bad{ color:var(--bad); font-weight:bold }
+
+/* source listing -------------------------------------------------------------------- */
+.code{ height:322px; overflow:auto; padding:2px 0; font:12px/17px var(--mono) }
+.code .ln{ display:flex; white-space:pre; min-width:max-content }
+.code .gut{ flex:none; width:128px; display:flex; gap:2px; justify-content:flex-end; padding:0 4px 0 0 }
+.code .pt{ flex:none; width:14px; color:var(--sel); font:bold 11px/17px var(--font) }
+.code .no{ flex:none; width:24px; text-align:right; color:var(--muted); padding-right:8px }
+.code .tx{ flex:1; padding-right:8px }
+.code .ln.cur .tx, .code .ln.cur .no{ background:#ffff80 }
+/* what the step did, beside its line: an old-style tooltip */
+.code .note{
+  display:inline-block; margin-left:18px; padding:0 5px; vertical-align:1px;
+  font:11px/15px var(--font); color:#000; background:#ffffe1; border:1px solid #000;
+}
+.code .note.bad{ color:var(--bad); font-weight:bold }
+.listbox div.other{ color:#a0a0a0 }
+.listbox div.sel.other{ color:var(--selInk) }
+.code .c{ color:#008000 }
+.code .kw{ color:#0000ff }
+.tag{
+  font:bold 9px/11px var(--font); padding:0 2px; margin-top:1px; height:13px;
+  border:1px solid #000; background:var(--face); color:#000;
+}
+.tag.blocked{ background:repeating-linear-gradient(45deg,#fff 0 2px,#b0b0b0 2px 4px); border-style:dashed }
+.tag.me{ background:var(--sel); color:#fff; border-color:var(--sel) }
+.tag.me.blocked{ background:repeating-linear-gradient(45deg,var(--sel) 0 2px,#5a6aa0 2px 4px) }
+.tag.done{ color:var(--muted); border-color:var(--lo); font-weight:normal }
+
+/* this run ---------------------------------------------------------------------------- */
+.checks{ border-collapse:collapse; width:100% }
+.checks td{ padding:2px 4px; vertical-align:top }
+.checks td.mark{ width:18px; font-weight:bold; text-align:center }
+.checks .pass{ color:var(--good) }
+.checks .fail{ color:var(--bad) }
+.checks .info{ color:var(--muted) }
+.listview{ overflow:auto }
+.listview table{ border-collapse:collapse; width:100% }
+.listview th{
+  text-align:left; font-weight:normal; white-space:nowrap;
+  background:var(--face); padding:2px 6px;
+  border:1px solid; border-color:var(--hi) var(--lo) var(--lo) var(--hi);
+}
+.listview td{ padding:1px 6px; white-space:nowrap }
+.listview td.n, .listview th.n{ text-align:right; font-variant-numeric:tabular-nums }
+.listview tr.cur td{ background:var(--sel); color:var(--selInk) }
+.out{ margin:0; padding:3px 6px; font:11px/1.4 var(--mono); white-space:pre-wrap; max-height:110px; overflow:auto }
+
+/* the "This run" window: floats over the page, opens centred, moves by its title bar */
+.dialog{
+  position:fixed; z-index:20; left:50%; top:64px; transform:translateX(-50%);
+  width:min(560px, calc(100vw - 16px)); max-height:calc(100vh - 80px); display:flex; flex-direction:column;
+  background:var(--face); padding:3px;
+  border:1px solid; border-color:var(--face) var(--dk) var(--dk) var(--face);
+  box-shadow:inset 1px 1px 0 var(--hi), inset -1px -1px 0 var(--lo);
+}
+.dialog[hidden]{ display:none }
+.dialog .titlebar{ flex:none; touch-action:none; user-select:none }
+.titlebar .tbtn{
+  min-width:16px; width:16px; height:14px; padding:0; margin-left:2px;
+  font:bold 9px/10px var(--font); box-shadow:none;
+}
+.titlebar .tbtn:active{ padding:1px 0 0 1px }
+.dlgBody{ overflow:auto; padding:6px 4px 2px }
+.dlgBtns{ display:flex; justify-content:flex-end; padding:2px 0 4px }
+
+/* status bar ---------------------------------------------------------------------------- */
+.statusbar{ display:flex; gap:2px; padding:2px 0 0; flex-wrap:wrap }
+.statusbar .pane{
+  padding:1px 6px; min-width:90px; white-space:nowrap; min-height:18px;
+  border:1px solid; border-color:var(--lo) var(--hi) var(--hi) var(--lo);
+}
+.statusbar .grow{ flex:1; white-space:normal }
+
+@media (max-width:760px){
+  body{ padding:0 }
+  .body{ grid-template-columns:minmax(0,1fr); grid-template-areas:"steps" "code" "right" "centre" }
+  .listbox{ height:170px }
+  .code{ height:220px }
+}

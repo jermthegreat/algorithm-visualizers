@@ -1,0 +1,399 @@
+/* A* Visualizer -- Part B
+   Chico State white and red, matching the merge sort lab.
+   Chico Red #9D2235 carries the page; the search's own states need to be told
+   apart at a glance, so the open list is the one place a second hue is used --
+   blue against red survives projection and color-blindness in a way red
+   against green does not.
+   Light only: this is a projected teaching page, so it does not follow the
+   system theme. */
+
+:root{
+  --red:#9D2235;
+  --redDark:#7A1A29;
+  --redTint:#FBECEF;
+  --redEdge:#E8C3CB;
+
+  --paper:#F6F6F5;
+  --panel:#FFFFFF;
+  --ink:#1B1B1B;
+  --muted:#77797A;
+  --faint:#A6A8A9;
+  --line:#E3E3E1;
+  --lineDark:#CFCFCC;
+
+  /* search states */
+  --closed:#F7D8DE;         /* expanded */
+  --closedEdge:#DFA8B4;
+  --open:#D6E4F5;           /* discovered, waiting */
+  --openEdge:#9DBCE0;
+  --wallC:#3A3A38;
+  --startC:#1F7A4D;
+  --goalC:#9D2235;
+  --good:#1F7A4D;
+
+  --cell:34px;
+  --fF:13px;        /* set from the cell size in sizeCells() */
+  --ghF:9px;
+}
+
+*{ box-sizing:border-box }
+/* an explicit display: in author CSS beats the UA rule for [hidden], and both
+   the board and the graph canvas set one, so say it plainly */
+[hidden]{ display:none !important }
+body{
+  margin:0; background:var(--paper); color:var(--ink);
+  font:14px/1.5 "Montserrat",Arial,Helvetica,sans-serif;
+}
+.wrap{ max-width:1500px; margin:0 auto; padding:14px 16px 18px }
+
+h1{
+  font-size:1rem; margin:0 0 8px; letter-spacing:.1em; font-weight:700;
+  text-transform:uppercase; color:var(--red);
+}
+h1::before{
+  content:""; display:inline-block; width:4px; height:14px; margin-right:9px;
+  background:var(--red); vertical-align:-2px;
+}
+
+.panel{
+  background:var(--panel); border:1px solid var(--line);
+  border-top:2px solid var(--red); padding:10px 12px; margin:0 0 10px;
+}
+.codeTitle{
+  font-size:.62rem; text-transform:uppercase; letter-spacing:.12em;
+  color:var(--red); margin:0 0 7px; font-weight:700;
+}
+.codeTitle .sub{
+  float:right; color:var(--faint); font-weight:600; letter-spacing:.06em;
+  text-transform:none;
+}
+
+/* controls ---------------------------------------------------------------- */
+.top{ margin:0 0 10px }
+.row{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:7px }
+.lab{
+  font-size:.62rem; text-transform:uppercase; letter-spacing:.1em;
+  color:var(--muted); font-weight:700; margin-left:6px;
+}
+button{
+  font:inherit; font-size:.8rem; font-weight:600; padding:6px 13px;
+  border:1px solid var(--lineDark); background:var(--panel); color:var(--ink);
+  cursor:pointer;
+}
+button:hover:not(:disabled){ border-color:var(--red); color:var(--red) }
+button:disabled{ opacity:.4; cursor:default }
+button:focus-visible{ outline:2px solid var(--red); outline-offset:2px }
+button.primary{ background:var(--red); border-color:var(--red); color:#fff }
+button.primary:hover:not(:disabled){ background:var(--redDark); border-color:var(--redDark); color:#fff }
+
+.seg{ display:flex; border:1px solid var(--lineDark) }
+.seg button{ border:none; border-right:1px solid var(--lineDark); padding:6px 11px; font-size:.75rem }
+.seg button:last-child{ border-right:none }
+.seg button.on{ background:var(--red); color:#fff }
+.seg button.on:hover{ background:var(--redDark); color:#fff }
+
+/* a label and its control, kept on one line when the row wraps */
+.pair{ display:flex; align-items:center; gap:7px }
+
+.spdWrap{
+  display:flex; align-items:center; gap:7px; font-size:.72rem; font-weight:600;
+  color:var(--muted); text-transform:uppercase; letter-spacing:.08em;
+}
+.spdWrap input[type=range]{ width:104px; accent-color:var(--red) }
+.spdWrap span{ font-family:ui-monospace,Menlo,monospace; color:var(--ink); min-width:52px }
+
+.chk{
+  display:flex; align-items:center; gap:5px; font-size:.72rem; font-weight:600;
+  color:var(--muted); text-transform:uppercase; letter-spacing:.08em; cursor:pointer;
+}
+.chk input{ accent-color:var(--red) }
+
+.count{
+  font-size:.72rem; font-weight:600; color:var(--muted);
+  text-transform:uppercase; letter-spacing:.08em; margin-left:4px;
+}
+.count b{
+  font-family:ui-monospace,Menlo,monospace; font-size:.85rem; color:var(--red);
+  margin-left:3px;
+}
+.status{ margin:2px 0 0; font-size:.78rem; color:var(--muted) }
+
+/* board ------------------------------------------------------------------- */
+.mainRow{
+  display:grid; grid-template-columns:minmax(0,auto) minmax(330px,1fr);
+  gap:10px; align-items:start;
+}
+.boardPanel{ position:relative; margin:0; overflow:auto }
+.side{ display:flex; flex-direction:column; gap:10px }
+.side .panel{ margin:0 }
+
+.board{
+  /* gap:0, and the grid rules are each cell's own right/bottom border. A 1px
+     gap is its own layout track, so at fractional browser zoom it rounds
+     independently of the cells and some rules paint at 1 device pixel while
+     others paint at 2 -- which reads as cells of different sizes. As a border
+     the rule lives inside the cell's box, the pitch is exactly --cell, and
+     every cell rounds identically. The board carries only the top and left
+     edge; the cells' own borders close the right and bottom. */
+  display:grid; gap:0; background:var(--lineDark);
+  border:1px solid var(--lineDark); border-width:1px 0 0 1px;
+  width:max-content; margin:14px auto 0;
+  user-select:none;
+}
+.cell{
+  width:var(--cell); height:var(--cell); background:var(--panel);
+  border-right:1px solid var(--lineDark);
+  border-bottom:1px solid var(--lineDark);
+  position:relative; display:flex; align-items:center; justify-content:center;
+  cursor:crosshair; transition:background .12s ease;
+  overflow:hidden;            /* a value must never spill into its neighbor */
+}
+.cell .g,.cell .h{
+  position:absolute; top:1px; font:var(--ghF)/1 ui-monospace,Menlo,monospace;
+  font-weight:700; white-space:nowrap;
+}
+.cell .g{ left:2px; color:var(--muted) }
+.cell .h{ right:2px; color:#1F4E86 }        /* h gets its own color: it is the
+                                               one that varies where f does not */
+.cell .f{
+  font:var(--fF)/1 ui-monospace,Menlo,monospace; font-weight:700; color:var(--ink);
+  margin-top:4px; white-space:nowrap; letter-spacing:-.02em;
+}
+
+.cell.open{ background:var(--open); box-shadow:inset 0 0 0 1px var(--openEdge) }
+.cell.closed{ background:var(--closed); box-shadow:inset 0 0 0 1px var(--closedEdge) }
+.cell.wall{ background:var(--wallC); box-shadow:none }
+.cell.wall .g,.cell.wall .h,.cell.wall .f{ display:none }
+
+.cell.route{ background:var(--red) }
+.cell.route .f{ color:#fff }
+.cell.route .g,.cell.route .h{ color:rgba(255,255,255,.8) }
+
+.cell.cur{ z-index:3; box-shadow:inset 0 0 0 3px var(--ink) }
+
+.cell.start,.cell.goal{ z-index:2 }
+.cell.start::after,.cell.goal::after{
+  content:"S"; position:absolute; inset:0; display:flex;
+  align-items:center; justify-content:center;
+  font:700 calc(var(--cell) * .48)/1 "Montserrat",sans-serif; color:#fff;
+}
+.cell.start{ background:var(--startC) !important }
+.cell.goal{ background:var(--goalC) !important }
+.cell.goal::after{ content:"G" }
+.cell.start .g,.cell.start .h,.cell.start .f,
+.cell.goal .g,.cell.goal .h,.cell.goal .f{ display:none }
+
+/* a cell where h overestimates the true remaining cost */
+.cell.viol::before{
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:repeating-linear-gradient(45deg,
+    rgba(157,34,53,.30) 0 3px, rgba(157,34,53,0) 3px 7px);
+}
+
+/* showing a single value: color it so it cannot be mistaken for f */
+body.oneval .cell .f{ color:#1F4E86 }
+/* ...but not on the route or the start/goal, where the fill is already dark */
+body.oneval .cell.route .f{ color:#fff }
+body.tiny .cell .g,body.tiny .cell .h{ display:none }
+body.tiny .cell .f{ margin-top:0 }
+body.micro .cell .f{ display:none }
+body.nonums .cell .g,body.nonums .cell .h,body.nonums .cell .f{ display:none }
+
+.legend{
+  list-style:none; display:flex; flex-wrap:wrap; gap:4px 16px;
+  margin:13px 0 2px; padding:11px 2px 0; border-top:1px solid var(--line);
+  font-size:.68rem; color:var(--muted); text-transform:uppercase; letter-spacing:.07em;
+  font-weight:600;
+}
+.legend li{ display:flex; align-items:center; gap:6px }
+.sw{ width:13px; height:13px; border:1px solid var(--lineDark); display:inline-block }
+.sw.start{ background:var(--startC); border-color:var(--startC) }
+.sw.goal{ background:var(--goalC); border-color:var(--goalC) }
+.sw.wall{ background:var(--wallC); border-color:var(--wallC) }
+.sw.open{ background:var(--open); border-color:var(--openEdge) }
+.sw.closed{ background:var(--closed); border-color:var(--closedEdge) }
+.sw.cur{ background:var(--panel); box-shadow:inset 0 0 0 3px var(--ink) }
+.sw.route{ background:var(--red); border-color:var(--red) }
+.legend .cellKey{ flex-basis:100%; margin-top:4px; text-transform:none; letter-spacing:0 }
+.sample{
+  position:relative; width:30px; height:26px; border:1px solid var(--lineDark);
+  background:var(--panel); display:inline-block; flex:none;
+}
+.sample b{ position:absolute; font:8px/1 ui-monospace,Menlo,monospace }
+.sample .kg{ top:1px; left:2px; color:var(--muted) }
+.sample .kh{ top:1px; right:2px; color:#1F4E86 }
+.sample .kf{ left:0; right:0; top:10px; text-align:center; font-size:11px; color:var(--ink) }
+.legend .kg{ color:var(--muted) } .legend .kh{ color:#1F4E86 } .legend .kf{ color:var(--ink) }
+
+/* the action popup -------------------------------------------------------- */
+.popup{
+  position:absolute; left:50%; top:6px; transform:translate(-50%,-12px) scale(.9);
+  background:var(--red); color:#fff; border-radius:3px; padding:8px 16px;
+  font:15px/1.25 ui-monospace,Menlo,monospace; font-weight:700;
+  box-shadow:0 5px 16px rgba(0,0,0,.15); pointer-events:none; z-index:20;
+  opacity:0; transition:opacity .15s ease, transform .15s ease; white-space:nowrap;
+  text-align:center;
+}
+.popup.show{ opacity:1; transform:translate(-50%,0) scale(1) }
+.popup .verdict{ display:block; font-size:11px; font-weight:600; margin-top:3px; opacity:.85 }
+.popup.k-expand{ background:var(--ink) }
+.popup.k-push{ background:#1F4E86 }
+.popup.k-skip,.popup.k-keep,.popup.k-stale{ background:var(--muted) }
+.popup.k-goal{ background:var(--startC) }
+
+/* heuristic checks -------------------------------------------------------- */
+.checks{ display:flex; flex-direction:column; gap:5px }
+.chkRow{ display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.chkName{
+  font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.08em;
+  min-width:96px;
+}
+.badge{
+  font:10px/1 ui-monospace,Menlo,monospace; font-weight:700; padding:4px 7px;
+  border-radius:2px; text-transform:uppercase; letter-spacing:.05em; color:#fff;
+}
+.badge.pass{ background:var(--startC) }
+.badge.fail{ background:var(--red) }
+.chkDetail{ font:11px/1.35 ui-monospace,Menlo,monospace; color:var(--muted) }
+.note{
+  margin:9px 0 0; padding-top:8px; border-top:1px solid var(--line);
+  font-size:.75rem; line-height:1.5; color:var(--muted);
+}
+
+/* tables ------------------------------------------------------------------ */
+.tableWrap{ border:1px solid var(--line); background:var(--paper); overflow:auto }
+.tableWrap.short{ max-height:210px }
+.tableWrap.tall{ max-height:320px }
+
+.tbl{ border-collapse:collapse; width:100%; font:11px/1.45 ui-monospace,Menlo,monospace }
+.tbl th{
+  position:sticky; top:0; z-index:1; background:var(--panel); text-align:left;
+  padding:5px 8px; border-bottom:1px solid var(--lineDark);
+  font:600 9.5px/1 "Montserrat",sans-serif; text-transform:uppercase;
+  letter-spacing:.09em; color:var(--muted); white-space:nowrap;
+}
+.tbl td{ padding:3px 8px; border-bottom:1px solid var(--line); white-space:nowrap }
+.tbl tr:last-child td{ border-bottom:none }
+.tbl td.note{ white-space:normal; color:var(--muted); min-width:210px }
+.tbl .empty{ color:var(--faint); font-style:italic }
+.tbl .empty td{ padding:8px }
+.tbl .more td{ color:var(--faint); font-style:italic }
+.tbl tr.bad{ background:var(--redTint) }
+.tbl tr.bad td{ color:var(--red) }
+.tbl tr.next{ background:var(--redTint) }
+.tbl tr.next td:first-child{ box-shadow:inset 3px 0 0 var(--red) }
+
+.tbl td.act{ font-weight:700; letter-spacing:.03em }
+.trace tr.k-expand td.act{ color:var(--ink) }
+.trace tr.k-push td.act{ color:#1F4E86 }
+.trace tr.k-skip td.act,.trace tr.k-keep td.act,.trace tr.k-stale td.act{ color:var(--faint) }
+.trace tr.k-goal td.act{ color:var(--startC) }
+.trace tr.latest{ background:var(--redTint) }
+.trace tr.latest td:first-child{ box-shadow:inset 3px 0 0 var(--red) }
+
+.verdictLine{
+  margin:0 0 8px; font-size:.75rem; line-height:1.5; color:var(--muted);
+  padding:7px 9px; background:var(--paper); border-left:3px solid var(--lineDark);
+}
+.verdictLine.good{ border-left-color:var(--startC); color:var(--ink) }
+.verdictLine.bad{ border-left-color:var(--red); color:var(--ink); background:var(--redTint) }
+
+/* footer ------------------------------------------------------------------ */
+.brand{
+  display:flex; align-items:center; gap:14px;
+  margin:12px 0 0; padding:11px 2px 0; border-top:2px solid var(--red);
+  font-size:.68rem; color:var(--muted); text-transform:uppercase; letter-spacing:.09em;
+  font-weight:600;
+}
+
+@media (max-width:1100px){
+  .mainRow{ grid-template-columns:1fr }
+}
+
+/* the admissibility / consistency row scope picker */
+.scopeRow{ margin:9px 0 0; padding-top:8px; border-top:1px solid var(--line) }
+.scopeRow .seg button{ padding:4px 8px; font-size:.68rem }
+
+/* graph mode --------------------------------------------------------------
+   Nodes are circles carrying a label and a hand-written h; edges carry a cost.
+   The state colors are the grid's, so the two modes read the same way. */
+.gcanvas{ width:100%; max-width:760px; height:auto; display:block; margin:10px auto 0 }
+
+.ge{ stroke:var(--lineDark); stroke-width:2 }
+.ge.on{ stroke:var(--red); stroke-width:4 }
+.gwbox{ fill:var(--panel); stroke:var(--line); stroke-width:1 }
+.gw{ font:700 11px ui-monospace,Menlo,monospace; fill:var(--muted); text-anchor:middle }
+
+.gn circle{ fill:var(--panel); stroke:var(--lineDark); stroke-width:2; cursor:pointer }
+.gn.open circle{ fill:var(--open); stroke:var(--openEdge) }
+.gn.closed circle{ fill:var(--closed); stroke:var(--closedEdge) }
+.gn.route circle{ fill:var(--red); stroke:var(--redDark) }
+.gn.start circle{ fill:var(--startC); stroke:var(--startC) }
+.gn.goal circle{ fill:var(--goalC); stroke:var(--redDark) }
+.gn.cur circle{ stroke:var(--ink); stroke-width:4 }
+.gn.picked circle{ stroke:#1F4E86; stroke-width:4; stroke-dasharray:4 3 }
+
+.glab{ font:700 14px "Montserrat",sans-serif; fill:var(--ink); text-anchor:middle; pointer-events:none }
+.gn.route .glab,.gn.start .glab,.gn.goal .glab{ fill:#fff }
+.gh{ font:700 10px ui-monospace,Menlo,monospace; fill:#1F4E86; text-anchor:middle; pointer-events:none }
+.gf{ font:10px ui-monospace,Menlo,monospace; fill:var(--muted); text-anchor:middle; pointer-events:none }
+
+.hIn{
+  width:62px; padding:2px 5px; border:1px solid var(--lineDark); background:var(--panel);
+  font:11px ui-monospace,Menlo,monospace; color:var(--ink);
+}
+.hIn:focus{ outline:2px solid var(--red); outline-offset:-1px }
+#edgeW{
+  width:54px; padding:4px 6px; border:1px solid var(--lineDark); background:var(--panel);
+  font:12px ui-monospace,Menlo,monospace; color:var(--ink);
+}
+
+/* mode tabs ---------------------------------------------------------------
+   Grid and graph are two different problems, not two settings, so the switch
+   reads as a pair of tabs rather than another control in the row. */
+.modeBar{ display:flex; gap:0; margin:0 0 11px; border-bottom:2px solid var(--line) }
+.modeBar button{
+  border:none; border-bottom:3px solid transparent; background:none; margin-bottom:-2px;
+  padding:9px 16px; font-size:.78rem; font-weight:700; color:var(--muted);
+  letter-spacing:.02em;
+}
+.modeBar button:hover{ color:var(--red); border-bottom-color:var(--redEdge) }
+.modeBar button.on{ color:var(--red); border-bottom-color:var(--red) }
+.bits{ display:contents }
+
+/* editable node names */
+.nameIn{
+  width:76px; padding:2px 5px; border:1px solid var(--lineDark); background:var(--panel);
+  font:700 11px ui-monospace,Menlo,monospace; color:var(--ink);
+}
+.nameIn:focus{ outline:2px solid var(--red); outline-offset:-1px }
+.role{
+  margin-left:6px; font:700 8px "Montserrat",sans-serif; text-transform:uppercase;
+  letter-spacing:.07em; padding:2px 5px; border-radius:2px; color:#fff;
+}
+.role.st{ background:var(--startC) }
+.role.gl{ background:var(--goalC) }
+
+/* the hand-trace path table: the chosen row is the one A* expanded */
+.tbl tr.taken{ background:#E8F3EC }
+.tbl tr.taken td{ font-weight:700 }
+.tbl tr.taken td:first-child{ box-shadow:inset 3px 0 0 var(--startC) }
+#pathTable td:first-child{ font-weight:600 }
+
+/* the neighbor currently under consideration, and the edge leading to it */
+.gn.look circle{ stroke:#1F4E86; stroke-width:4; stroke-dasharray:5 3 }
+.ge.looking{ stroke:#1F4E86; stroke-width:4 }
+.cell.look{ z-index:4; box-shadow:inset 0 0 0 3px #1F4E86 }
+
+/* "mark forced": which expansions A* had no choice about.
+   forced = f*(n) < C*, so a cheaper route could still have gone through it.
+   chosen = a tie at f = C*, picked by the tie-break rather than required. */
+.cell.forced::after{
+  content:""; position:absolute; inset:0; pointer-events:none;
+  box-shadow:inset 0 0 0 2px rgba(31,78,134,.55);
+}
+.cell.chosen::after{
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:repeating-linear-gradient(-45deg,
+    rgba(180,140,0,.38) 0 3px, rgba(180,140,0,0) 3px 7px);
+}

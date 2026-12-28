@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Merge Sort Visualiser — <your name></title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+
+  <h1>Merge Sort Visualiser</h1>
+  <p class="sub">Type numbers, press Sort, and watch what happens.</p>
+
+  <!-- Controls. You may add to this, but keep the ids: script.js looks them up. -->
+  <div class="panel">
+    <div class="row">
+      <input id="numbers" type="text" value="5, 2, 9, 1, 7, 3, 8, 4">
+      <button id="sortBtn">Sort</button>
+      <button id="resetBtn">Reset</button>
+    </div>
+    <p id="status" class="status">Ready.</p>
+  </div>
+
+  <!-- Your animation goes in here. It starts empty; your JS fills it. -->
+  <div class="panel">
+    <div id="stage" class="stage"></div>
+  </div>
+
+  <!-- TODO: add a comparison counter somewhere on this page. -->
+
+</div>
+<script src="script.js"></script>
+</body>
+</html>

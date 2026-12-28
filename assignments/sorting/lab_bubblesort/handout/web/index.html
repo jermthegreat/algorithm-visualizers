@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bubble Sort Visualiser — <your name></title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Controls. You may add to this, but keep the ids: script.js looks them up. -->
+  <header class="top">
+    <h1>Bubble Sort Visualiser</h1>
+    <div class="row">
+      <input id="numbers" type="text" value="33, 41, 9, 62, 45, 46, 8, 74, 32, 72">
+      <button id="sortBtn">Sort</button>
+      <button id="pauseBtn" disabled>Pause</button>
+      <button id="resetBtn">Reset</button>
+      <label class="spdWrap" for="speed">
+        Speed
+        <input id="speed" type="range" min="1" max="10" step="1" value="5">
+        <span id="speedLabel">1.0&times;</span>
+      </label>
+      <span class="counters">
+        <span class="count">Comparisons <b id="comparisons">0</b></span>
+        <span class="count">Swaps <b id="swaps">0</b></span>
+        <span class="count">Passes <b id="passes">0</b></span>
+      </span>
+    </div>
+    <p id="status" class="status">Ready.</p>
+  </header>
+
+  <!-- The structure panel. Your draw goes in here: it starts empty. -->
+  <div class="panel barPanel">
+    <div id="stage" class="stage">
+      <div id="passBand" class="passBand">Ready.</div>
+      <div id="bars" class="bars"></div>
+    </div>
+    <div id="popup" class="popup"></div>
+  </div>
+
+  <!-- The workspace: the pair under inspection, and the array slice around it. -->
+  <div class="midRow">
+  <div class="panel work">
+    <div class="pairRow">
+      <span class="wlab lft">v[j]</span>
+      <div id="pairA" class="pairCell empty">.</div>
+      <span id="pairArrow" class="pairArrow">&mdash;</span>
+      <div id="pairB" class="pairCell empty">.</div>
+      <span class="wlab rgt">v[j+1]</span>
+    </div>
+    <div class="wrow">
+      <span class="wlab dst">arr</span>
+      <div id="laneSlice" class="wcells"></div>
+      <span class="ptr" id="ptrI">i = 0</span>
+      <span class="ptr" id="ptrJ">j = 0</span>
+    </div>
+  </div>
+
+  <!-- Loop state: i (pass), j (position), swapped (bool). -->
+  <div class="panel stackPanel">
+    <h2 class="codeTitle">Loop state</h2>
+    <div id="stack" class="stack"></div>
+  </div>
+  </div>
+
+  <footer class="brand">
+    <img id="brandLogo" class="brandLogo" src="assets/logo.png" alt="Chico State">
+    <div class="brandText">
+      <span class="brandName">Chico State</span>
+      <span class="brandDept">Department of Computer Science &middot; Bubble Sort Lab</span>
+    </div>
+  </footer>
+
+</div>
+<script src="script.js"></script>
+</body>
+</html>

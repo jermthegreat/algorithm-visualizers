@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Heap Sort Visualiser — <your name></title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Controls. You may add to this, but keep the ids: script.js looks them up. -->
+  <header class="top">
+    <h1>Heap Sort Visualiser</h1>
+    <div class="row">
+      <input id="numbers" type="text" value="33, 41, 9, 62, 45, 46, 8, 74, 32, 72, 88, 77">
+      <button id="sortBtn">Sort</button>
+      <button id="pauseBtn" disabled>Pause</button>
+      <button id="resetBtn">Reset</button>
+      <label class="spdWrap" for="speed">
+        Speed
+        <input id="speed" type="range" min="1" max="10" step="1" value="5">
+        <span id="speedLabel">1.0&times;</span>
+      </label>
+      <span class="counters">
+        <span class="count">Comparisons <b id="comparisons">0</b>
+          <span class="split">build <b id="buildComparisons">0</b> &middot; extract <b id="extractComparisons">0</b></span>
+        </span>
+        <span class="count">Swaps <b id="swaps">0</b>
+          <span class="split">build <b id="buildSwaps">0</b> &middot; extract <b id="extractSwaps">0</b></span>
+        </span>
+      </span>
+    </div>
+    <p id="status" class="status">Ready.</p>
+  </header>
+
+  <!-- The structure panel: the same array drawn twice. Both views start empty;
+       your clearStage() fills them, and after that every mark you make has to
+       land on both of them. -->
+  <div class="panel heapPanel">
+    <div id="stage" class="stage">
+      <div id="views" class="views">
+        <div class="view">
+          <p class="viewTitle">The heap as a <b>tree</b> &mdash; node <b>k</b> has children <b>2k+1</b> and <b>2k+2</b></p>
+          <div id="tree" class="tree"></div>
+        </div>
+        <div class="view">
+          <p class="viewTitle">The same heap as the <b>array</b> &mdash; one array, no second copy</p>
+          <div class="regions">
+            <span id="heapLabel" class="heapTag">heap</span>
+            <span id="sortedLabel" class="sortedTag">sorted, locked</span>
+          </div>
+          <div id="array" class="acells"></div>
+        </div>
+      </div>
+    </div>
+    <div id="popup" class="popup"></div>
+  </div>
+
+  <!-- The workspace: the sift-down triple (parent k and its two children), and
+       the path the sinking value has travelled so far. -->
+  <div class="midRow">
+  <div class="panel work">
+    <div class="tripleRow">
+      <div class="tgroup">
+        <span class="wlab">parent v[k]</span>
+        <div id="cellK" class="tcell empty">.</div>
+      </div>
+      <span id="cmpVerdict" class="pairArrow">&mdash;</span>
+      <div class="tgroup">
+        <span class="wlab lft">left v[2k+1]</span>
+        <div id="cellL" class="tcell empty">.</div>
+      </div>
+      <span id="childVs" class="pairArrow small">vs</span>
+      <div class="tgroup">
+        <span class="wlab rgt">right v[2k+2]</span>
+        <div id="cellR" class="tcell empty">.</div>
+      </div>
+    </div>
+    <p id="tripleNote" class="tripleNote">Nothing sinking yet.</p>
+    <div class="wrow">
+      <span class="wlab dst">path</span>
+      <div id="lanePath" class="wcells"></div>
+      <span class="ptr" id="ptrK">k = &mdash;</span>
+      <span class="ptr" id="ptrN">n = 0</span>
+    </div>
+  </div>
+
+  <!-- Which phase is running, and the siftDown() calls that are open. -->
+  <div class="panel stackPanel">
+    <h2 class="codeTitle">Phase and call stack</h2>
+    <div id="phaseBand" class="phaseBand">Not running.</div>
+    <div id="stack" class="stack"></div>
+  </div>
+  </div>
+
+  <footer class="brand">
+    <img id="brandLogo" class="brandLogo" src="assets/logo.png" alt="Chico State">
+    <div class="brandText">
+      <span class="brandName">Chico State</span>
+      <span class="brandDept">Department of Computer Science &middot; Heap Sort Lab</span>
+    </div>
+  </footer>
+
+</div>
+<script src="script.js"></script>
+</body>
+</html>

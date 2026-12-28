@@ -1,0 +1,263 @@
+/* Classic Windows (2000-era) look: one grey face colour, 1px bevels, Tahoma
+   11px, navy selection. No gradients beyond the title bar, no rounded corners,
+   no shadows. Light only, on purpose -- the look is the point. */
+
+:root{
+  --face:#d4d0c8;
+  --hi:#ffffff;
+  --lo:#808080;
+  --dk:#404040;
+  --ink:#000000;
+  --sel:#0a246a;
+  --selInk:#ffffff;
+  --win:#ffffff;
+  --muted:#5a5a5a;
+  --good:#006400;
+  --bad:#b00000;
+  --font: Tahoma, "MS Sans Serif", Geneva, Verdana, sans-serif;
+}
+
+*{ box-sizing:border-box }
+html,body{ margin:0; background:#3a6ea5; color:var(--ink); font:11px/1.35 var(--font) }
+body{ padding:6px }
+
+/* window chrome ------------------------------------------------------------ */
+.window{
+  margin:0 auto; background:var(--face); min-height:calc(100vh - 12px);
+  border:1px solid; border-color:var(--face) var(--dk) var(--dk) var(--face);
+  box-shadow:inset 1px 1px 0 var(--hi), inset -1px -1px 0 var(--lo);
+  padding:3px;
+}
+.titlebar{
+  display:flex; align-items:center; justify-content:space-between;
+  height:20px; padding:0 3px 0 5px; color:#fff; font-weight:bold;
+  background:linear-gradient(90deg, #0a246a, #a6caf0);
+}
+.titleBtns i{
+  display:inline-block; width:16px; height:14px; margin-left:2px;
+  background:var(--face); color:#000; font:bold 9px/12px var(--font); text-align:center; font-style:normal;
+  border:1px solid; border-color:var(--hi) var(--dk) var(--dk) var(--hi);
+}
+
+.toolbar{
+  display:flex; flex-wrap:wrap; align-items:center; gap:6px;
+  padding:5px 4px; border-bottom:1px solid var(--lo); box-shadow:0 1px 0 var(--hi);
+}
+.toolbar label{ display:flex; align-items:center; gap:4px }
+.sep{ width:2px; height:20px; border-left:1px solid var(--lo); border-right:1px solid var(--hi); margin:0 3px }
+
+/* controls ------------------------------------------------------------------ */
+button{
+  font:11px var(--font); color:var(--ink); background:var(--face);
+  min-width:26px; height:23px; padding:0 8px;
+  border:1px solid; border-color:var(--hi) var(--dk) var(--dk) var(--hi);
+  box-shadow:inset -1px -1px 0 var(--lo), inset 1px 1px 0 #e8e6e0;
+  cursor:default;
+}
+button.wide{ min-width:60px }
+button:active, button.down{
+  border-color:var(--dk) var(--hi) var(--hi) var(--dk);
+  box-shadow:inset 1px 1px 0 var(--lo); padding:1px 7px 0 9px;
+}
+button:focus-visible{ outline:1px dotted #000; outline-offset:-4px }
+input[type=number]{
+  font:11px var(--font); width:46px; height:21px; padding:0 2px; background:var(--win);
+  border:1px solid; border-color:var(--lo) var(--hi) var(--hi) var(--lo);
+  box-shadow:inset 1px 1px 0 var(--dk);
+}
+.msg{ color:var(--bad) }
+select{
+  font:11px var(--font); height:21px; background:var(--win); color:var(--ink);
+  border:1px solid; border-color:var(--lo) var(--hi) var(--hi) var(--lo);
+  box-shadow:inset 1px 1px 0 var(--dk);
+}
+
+/* layout --------------------------------------------------------------------- */
+.body{ display:flex; gap:6px; padding:6px 4px; align-items:flex-start; flex-wrap:wrap }
+.stepsGroup{ width:220px; flex:none; align-self:stretch }
+.centre{ flex:1 1 440px; min-width:0 }
+.right{ flex:0 1 520px; min-width:340px }
+
+.group{
+  margin:0 0 6px; padding:6px 8px 8px;
+  border:1px solid; border-color:var(--lo) var(--hi) var(--hi) var(--lo);
+  box-shadow:inset 1px 1px 0 var(--hi), 1px 1px 0 var(--lo) inset;
+}
+.group legend{ padding:0 3px }
+
+.sunken{
+  background:var(--win);
+  border:1px solid; border-color:var(--lo) var(--hi) var(--hi) var(--lo);
+  box-shadow:inset 1px 1px 0 var(--dk);
+}
+
+/* steps listbox ------------------------------------------------------------- */
+.listbox{
+  height:calc(100vh - 150px); min-height:320px; overflow-y:auto; background:var(--win); outline:none;
+  border:1px solid; border-color:var(--lo) var(--hi) var(--hi) var(--lo);
+  box-shadow:inset 1px 1px 0 var(--dk);
+}
+.listbox div{ padding:1px 4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.listbox div.ep{ font-weight:bold; margin-top:3px }
+.listbox div.sel{ background:var(--sel); color:var(--selInk) }
+.listbox:focus div.sel{ outline:1px dotted #fff; outline-offset:-1px }
+.listbox .num{ display:inline-block; width:26px; color:var(--muted) }
+.listbox div.sel .num{ color:#c8d0e8 }
+
+/* board --------------------------------------------------------------------- */
+.boardWrap{ display:flex; justify-content:center; padding:8px }
+#board{ display:block; max-width:100%; height:auto }
+#board text{ font-family:var(--font); pointer-events:none }
+.key{ display:flex; flex-wrap:wrap; gap:4px 14px; margin-top:6px }
+.key .sw{ display:inline-block; width:11px; height:11px; margin-right:4px; vertical-align:-2px; border:1px solid #000 }
+.k-closed{ background:#c4c4c4 }
+.k-sbar{ background:#fff; outline:2px solid var(--sel); outline-offset:-3px }
+.k-wall{ background:#000 }
+.k-unseen{ background:repeating-linear-gradient(45deg,#202020 0 2px,#a8a8a8 2px 5px); border-style:dashed !important }
+.k-trail{ background:#fff; border-style:dotted !important }
+.hint{ margin:5px 0 0; color:var(--muted) }
+
+/* list views ------------------------------------------------------------------ */
+.listview{ overflow:auto; max-height:260px }
+.listview.short{ max-height:170px }
+.listview table{ border-collapse:collapse; width:100% }
+.listview th{
+  position:sticky; top:0; text-align:left; font-weight:normal; white-space:nowrap;
+  background:var(--face); padding:2px 6px;
+  border:1px solid; border-color:var(--hi) var(--lo) var(--lo) var(--hi);
+}
+.listview td{ padding:1px 6px; white-space:nowrap }
+.listview td.n, .listview th.n{ text-align:right; font-variant-numeric:tabular-nums }
+.listview tr.click{ cursor:default }
+.listview tr.sel td{ background:var(--sel); color:var(--selInk) }
+.listview tr.cur td{ font-weight:bold }
+.listview td.empty{ color:var(--muted); padding:6px }
+.up{ color:var(--good) }
+.listview tr.sel .up, .listview tr.sel .same{ color:var(--selInk) }
+.same{ color:var(--muted) }
+
+/* explanation ------------------------------------------------------------------ */
+.why{ min-height:150px }
+.why p{ margin:0 0 6px }
+.why .head{ font-weight:bold; margin-bottom:4px }
+.why .eq{
+  display:block; margin:4px 0 6px; padding:4px 8px; background:var(--win);
+  font:12px/1.5 "Courier New", Courier, monospace;
+  border:1px solid; border-color:var(--lo) var(--hi) var(--hi) var(--lo);
+}
+.why .proof{ color:#303030; border-left:2px solid var(--lo); padding-left:6px }
+.why .line{ font:10px "Courier New", monospace; color:var(--muted) }
+
+.chart{ height:110px; margin-bottom:6px }
+.chart svg{ display:block; width:100%; height:100% }
+.chart text{ font:10px var(--font) }
+.chart .empty{ padding:8px; color:var(--muted) }
+
+.checks{ border-collapse:collapse; width:100% }
+.checks td{ padding:2px 4px; vertical-align:top }
+.checks td.mark{ width:18px; font-weight:bold; text-align:center }
+.checks .pass{ color:var(--good) }
+.checks .fail{ color:var(--bad) }
+.checks .ref{ color:var(--muted); white-space:nowrap }
+
+/* status bar ------------------------------------------------------------------ */
+.statusbar{ display:flex; gap:2px; padding:2px 0 0; flex-wrap:wrap }
+.statusbar .pane{
+  padding:1px 6px; min-width:90px; white-space:nowrap; min-height:18px;
+  border:1px solid; border-color:var(--lo) var(--hi) var(--hi) var(--lo);
+}
+.statusbar .grow{ flex:1 }
+
+@media (max-width:760px){
+  body{ padding:0 }
+  .stepsGroup{ width:100% }
+  .listbox{ height:160px }
+  .right{ max-width:none }
+}
+
+/* tabs ------------------------------------------------------------------------ */
+.tabs{ display:flex; gap:0; padding:6px 4px 0; border-bottom:1px solid var(--hi); box-shadow:0 1px 0 var(--lo) }
+.tabs button{
+  height:21px; margin-right:-1px; padding:0 12px; position:relative; top:1px;
+  border:1px solid; border-color:var(--hi) var(--dk) var(--face) var(--hi);
+  box-shadow:inset -1px 0 0 var(--lo); background:var(--face);
+}
+.tabs button.on{ height:24px; top:1px; margin-top:-3px; z-index:1; font-weight:bold }
+.tabs button:active{ padding:0 12px }
+.tabPage[hidden]{ display:none }
+
+/* benchmark -------------------------------------------------------------------- */
+#page-bench{ padding:6px 4px }
+.benchTop{ display:flex; gap:6px; align-items:stretch; flex-wrap:wrap }
+.benchSide{ flex:0 0 330px; min-width:0 }
+.benchCharts{ flex:1 1 600px; min-width:0 }
+.benchBottom{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:6px }
+.form{ border-collapse:collapse }
+.form td{ padding:2px 4px 2px 0; vertical-align:middle }
+.form td:first-child{ white-space:nowrap; padding-right:8px }
+input[type=text]{
+  font:11px var(--font); height:21px; padding:0 3px; background:var(--win);
+  border:1px solid; border-color:var(--lo) var(--hi) var(--hi) var(--lo); box-shadow:inset 1px 1px 0 var(--dk);
+}
+.wideIn{ width:170px }
+input[type=number]{ width:60px }
+.chk{ margin-right:8px; white-space:nowrap }
+.chk input{ vertical-align:-2px; margin:0 3px 0 0 }
+.btnRow{ display:flex; gap:6px; flex-wrap:wrap; margin-top:8px }
+.note{ color:var(--muted); margin:6px 0 0 }
+.note code{ font:11px "Courier New", monospace; color:#000 }
+
+.progress{ height:18px; padding:2px }
+.progress div{
+  height:100%; width:0;
+  background:repeating-linear-gradient(90deg, var(--sel) 0 9px, transparent 9px 11px);
+}
+
+.chartKey{ display:flex; gap:16px; margin:0 0 6px; flex-wrap:wrap }
+.chartKey span{ display:inline-flex; align-items:center; gap:5px }
+.multiples{ display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px }
+.mTitle{ margin:0 0 3px }
+.mChart{ height:280px; position:relative }
+.mChart svg{ display:block; width:100%; height:100% }
+.mChart text{ font:10px var(--font); fill:#404040 }
+.mChart .empty{ padding:10px; color:var(--muted) }
+.tip{
+  position:absolute; pointer-events:none; background:#ffffe1; border:1px solid #000;
+  padding:2px 5px; white-space:nowrap; font:11px var(--font); z-index:2; display:none;
+}
+.listview.tall{ max-height:420px }
+.listview tr.section td{ background:var(--face); font-weight:bold }
+.listview tr.pick td{ background:#ffffe1 }
+.listview td.sem{ color:var(--muted) }
+.budget{ flex:1; min-width:120px }
+.toolbarIn{ display:flex; align-items:center; gap:8px; margin:6px 0 }
+.budgetVal{ min-width:120px; font-weight:bold }
+.budgetOut p{ margin:4px 0 }
+
+@media (max-width:900px){
+  .multiples, .benchBottom{ grid-template-columns:minmax(0,1fr) }
+  .benchSide{ flex-basis:100% }
+}
+
+/* start, goal, the learned-h ramp, the update animation ------------------------ */
+.k-start{ background:#fff; outline:3px solid #007a33; outline-offset:-4px }
+.k-goal{ background:#fff; outline:3px solid #b00000; outline-offset:-4px }
+.k-ramp{ width:70px !important; background:linear-gradient(90deg,#ffffff,#cde2fb,#9ec5f4,#6da7ec,#3987e5,#1c5cab,#0d366b) }
+.animLine{
+  margin:6px 0 0; padding:3px 6px; min-height:20px; background:var(--win);
+  font:bold 12px var(--font); font-variant-numeric:tabular-nums; white-space:pre-wrap;
+  border:1px solid; border-color:var(--lo) var(--hi) var(--hi) var(--lo);
+}
+.listview tr.flash td{ background:#ffd800 }
+.k-spotted{ background:#000; outline:2px dashed #ff8c00; outline-offset:-3px }
+
+/* C++ benchmark ------------------------------------------------------------------- */
+#page-cpp{ padding:6px 4px }
+.runsRow{ display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:6px }
+.mChart.short{ height:190px }
+.pageInfo{ min-width:150px; text-align:center }
+.listview tr.cur td{ font-weight:bold }
+.listview td.radio{ text-align:center; width:22px }
+.listview td.bad{ color:var(--bad); font-weight:bold }
+.listview td.good{ color:var(--good) }
+@media (max-width:900px){ .runsRow{ grid-template-columns:minmax(0,1fr) } }

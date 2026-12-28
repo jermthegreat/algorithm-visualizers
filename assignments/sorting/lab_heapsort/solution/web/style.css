@@ -1,0 +1,372 @@
+/* Chico State — white and red.
+   Chico Red #9D2235 is the only colour; everything else is a neutral.
+   Light only: this is a projected teaching page, so it does not follow the
+   system theme. Tokens copied unchanged from lab_mergesort/solution/web. */
+
+:root{
+  --red:#9D2235;
+  --redDark:#7A1A29;
+  --redTint:#FBECEF;        /* wash behind anything currently running */
+  --redEdge:#E8C3CB;
+
+  --paper:#F6F6F5;          /* page */
+  --panel:#FFFFFF;          /* cards */
+  --ink:#1B1B1B;
+  --muted:#77797A;
+  --faint:#A6A8A9;
+  --line:#E3E3E1;
+  --lineDark:#CFCFCC;
+
+  --moveTime:.33s;
+  --nodeFont:10px;
+  --nodePadX:5px;
+  --cellFont:10px;
+  --cellW:26px;
+  --arrCol:300px;
+}
+
+*{ box-sizing:border-box }
+body{
+  margin:0; background:var(--paper); color:var(--ink);
+  font:14px/1.5 "Montserrat",Arial,Helvetica,sans-serif;
+}
+.wrap{ max-width:1220px; margin:0 auto; padding:14px 16px 18px }
+
+h1{
+  font-size:1rem; margin:0 0 8px; letter-spacing:.1em; font-weight:700;
+  text-transform:uppercase; color:var(--red);
+}
+h1::before{
+  content:""; display:inline-block; width:4px; height:14px; margin-right:9px;
+  background:var(--red); vertical-align:-2px;
+}
+
+.panel{
+  background:var(--panel); border:1px solid var(--line);
+  border-top:2px solid var(--red); padding:10px 12px; margin:0 0 10px;
+}
+.codeTitle{
+  font-size:.62rem; text-transform:uppercase; letter-spacing:.12em;
+  color:var(--red); margin:0 0 7px; font-weight:700;
+}
+
+/* controls ---------------------------------------------------------------- */
+.top{ margin:0 0 10px }
+.row{ display:flex; gap:8px; align-items:center; flex-wrap:wrap }
+input[type=text]{
+  flex:1 1 280px; padding:6px 9px; border:1px solid var(--lineDark);
+  background:var(--panel); color:var(--ink);
+  font:12.5px ui-monospace,Menlo,monospace;
+}
+input[type=text]:focus{ outline:2px solid var(--red); outline-offset:-1px }
+button{
+  font:inherit; font-size:.8rem; font-weight:600; padding:6px 13px;
+  border:1px solid var(--lineDark); background:var(--panel); color:var(--ink);
+  cursor:pointer;
+}
+button:hover:not(:disabled){ border-color:var(--red); color:var(--red) }
+button:disabled{ opacity:.4; cursor:default }
+button:focus-visible{ outline:2px solid var(--red); outline-offset:2px }
+#sortBtn{ background:var(--red); border-color:var(--red); color:#fff }
+#sortBtn:hover:not(:disabled){ background:var(--redDark); border-color:var(--redDark); color:#fff }
+.spdWrap{
+  display:flex; align-items:center; gap:6px; white-space:nowrap;
+  font-size:.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:.07em;
+}
+.spdWrap input[type=range]{ width:92px; accent-color:var(--red) }
+#speedLabel{
+  font:11px ui-monospace,Menlo,monospace; color:var(--ink);
+  min-width:32px; text-align:right; font-variant-numeric:tabular-nums;
+}
+.counters{ margin-left:auto; display:flex; gap:18px; flex-wrap:wrap }
+.count{
+  font-size:.72rem; color:var(--muted);
+  text-transform:uppercase; letter-spacing:.07em; white-space:nowrap;
+}
+.count b{ color:var(--red); font-size:1.05rem; font-variant-numeric:tabular-nums; margin-left:4px }
+/* The per-phase split is the counter that carries the lesson -- build heap is
+   the cheap half -- so it sits under the total rather than in another panel. */
+.count .split{
+  display:block; font-size:.62rem; letter-spacing:.05em; color:var(--faint);
+  margin-top:1px;
+}
+.count .split b{ color:var(--muted); font-size:.72rem; margin-left:2px }
+.status{ color:var(--muted); font-size:.78rem; margin:7px 0 0 }
+
+/* the structure panel: two views of one array ----------------------------- */
+.heapPanel{ padding:10px 10px 6px }
+.stage{ position:relative }
+.views{ display:grid; grid-template-columns:1fr var(--arrCol); gap:14px; align-items:start }
+.viewTitle{
+  font:10px/1.3 ui-monospace,Menlo,monospace; color:var(--muted);
+  text-transform:uppercase; letter-spacing:.1em; margin:0 0 6px;
+}
+.viewTitle b{ color:var(--red); font-weight:700 }
+
+/* the tree ---------------------------------------------------------------- */
+.tree{ position:relative; min-height:150px }
+.edges{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:1 }
+/* vector-effect keeps the stroke 1.5px however the viewBox is stretched */
+.edge{
+  fill:none; stroke:var(--red); stroke-opacity:.35; stroke-width:1.5;
+  vector-effect:non-scaling-stroke; stroke-linejoin:round;
+  transition:stroke-opacity .2s ease, stroke-width .2s ease;
+}
+/* The edge a value has actually sunk through, kept lit for the whole
+   sift-down: the path is the cost argument, so it has to stay visible after
+   the value has moved on past it. */
+.edge.path{ stroke-opacity:1; stroke-width:2.5 }
+.edge.dim{ stroke-opacity:.12 }
+
+.tnode{
+  position:absolute; transform:translateX(-50%);
+  display:inline-flex; align-items:baseline; gap:2px;
+  border:1px solid var(--lineDark); background:var(--panel);
+  padding:2px var(--nodePadX); white-space:nowrap; z-index:2;
+  transition:border-color .2s, background .2s, opacity .22s;
+}
+.tnode .val{
+  font:var(--nodeFont)/1.3 ui-monospace,Menlo,monospace; color:var(--ink);
+  font-variant-numeric:tabular-nums;
+}
+.tnode .idx{
+  font:calc(var(--nodeFont) - 2px)/1.3 ui-monospace,Menlo,monospace;
+  color:var(--faint);
+}
+/* index chips stop fitting once the bottom level is wide, and a tree of
+   unreadable chips is worse than a tree of plain values */
+.tree.compact .tnode .idx{ display:none }
+.tree.compact .tnode{ padding:1px 1px }
+
+/* the array --------------------------------------------------------------- */
+.acells{ display:flex; flex-wrap:wrap; gap:2px; align-content:flex-start }
+.acell{
+  min-width:var(--cellW); padding:2px 3px; text-align:center;
+  border:1px solid var(--lineDark); background:var(--panel);
+  transition:border-color .2s, background .2s, opacity .22s;
+}
+.acell .val{
+  display:block; font:var(--cellFont)/1.3 ui-monospace,Menlo,monospace;
+  color:var(--ink); font-variant-numeric:tabular-nums;
+}
+.acell .idx{
+  display:block; font:calc(var(--cellFont) - 2px)/1.2 ui-monospace,Menlo,monospace;
+  color:var(--faint);
+}
+
+/* The marks below are written to a tree node and an array cell by the same
+   line of code, so every rule here has to name both selectors. A rule that
+   only styled one of them would make the two views disagree on screen even
+   though the code kept them in step. */
+.tnode.parent, .acell.parent{
+  border-color:var(--red); border-width:2px; background:var(--redTint);
+  padding:1px calc(var(--nodePadX) - 1px); z-index:5;
+}
+.acell.parent{ padding:1px 2px }
+.tnode.child, .acell.child{ border-color:var(--red); border-style:dashed; z-index:4 }
+.tnode.chosen, .acell.chosen{
+  border-color:var(--red); border-style:solid; background:var(--redTint); z-index:4;
+}
+.tnode.chosen .val, .acell.chosen .val{ font-weight:700; color:var(--red) }
+.tnode.parent .val, .acell.parent .val{ font-weight:700; color:var(--red) }
+/* where this value has already been on its way down */
+.tnode.path, .acell.path{ border-color:var(--redEdge); background:var(--redTint); z-index:3 }
+.tnode.moving, .acell.moving{
+  border-color:var(--red); background:var(--red); z-index:6;
+}
+.tnode.moving .val, .acell.moving .val{ color:#fff; font-weight:700 }
+.tnode.moving .idx, .acell.moving .idx{ color:#fff; opacity:.7 }
+/* out of the heap and final: dotted, faded, and never touched again */
+.tnode.locked, .acell.locked{
+  border-style:dotted; border-color:var(--lineDark); background:var(--paper); opacity:.55;
+}
+.tnode.locked .val, .acell.locked .val{ color:var(--muted) }
+/* the heap/sorted boundary, drawn on the first index that is out of play */
+.tnode.boundary, .acell.boundary{ box-shadow:inset 3px 0 0 var(--red) }
+
+.regions{
+  display:flex; gap:10px; flex-wrap:wrap; margin:0 0 6px;
+  font:9.5px/1.4 ui-monospace,Menlo,monospace; text-transform:uppercase;
+  letter-spacing:.06em;
+}
+.regions span{ padding:1px 5px; border:1px solid var(--line); color:var(--muted) }
+.regions .heapTag{ border-color:var(--redEdge); color:var(--red) }
+.regions .sortedTag{ border-style:dotted }
+/* Nothing is locked until the extract phase starts, so during the build the
+   sorted tag says so by fading rather than by disappearing and shifting the
+   layout under the reader. */
+.views.build .regions .sortedTag{ opacity:.35 }
+
+/* the comparison popup ---------------------------------------------------- */
+.popup{
+  position:absolute; left:50%; top:6px; transform:translate(-50%,-12px) scale(.9);
+  background:var(--red); color:#fff; border-radius:3px; padding:8px 16px;
+  font:15px/1.25 ui-monospace,Menlo,monospace; font-weight:700;
+  box-shadow:0 5px 16px rgba(0,0,0,.15); pointer-events:none; z-index:20;
+  opacity:0; transition:opacity .15s ease, transform .15s ease; white-space:nowrap;
+}
+.popup.show{ opacity:1; transform:translate(-50%,0) scale(1) }
+.popup .verdict{ display:block; font-size:11px; font-weight:600; margin-top:3px; opacity:.85 }
+
+.mover{
+  position:absolute; z-index:30; padding:2px 4px; background:var(--red); color:#fff;
+  font:11px/1.3 ui-monospace,Menlo,monospace; font-weight:700; pointer-events:none;
+  transition:left .28s cubic-bezier(.4,.8,.3,1), top .28s cubic-bezier(.4,.8,.3,1);
+}
+
+/* workspace: the sift-down triple and the path it sank along --------------- */
+.midRow{ display:grid; grid-template-columns:1fr 268px; gap:10px; align-items:start }
+.midRow .panel{ margin:0 0 10px }
+/* Same auto-min-width trap as .wcells, one level up: a grid item's default
+   minimum is its content size too, so without this the 1fr track would
+   rather widen the whole row than let the lane inside scroll. */
+.work{ padding:9px 12px; position:relative; min-width:0 }
+.tripleRow{ display:flex; align-items:flex-end; gap:10px; flex-wrap:wrap }
+.tgroup{ display:flex; flex-direction:column; gap:3px; align-items:center }
+.tgroup .wlab{ width:auto }
+.wlab{
+  font:11px/1 ui-monospace,Menlo,monospace; font-weight:700;
+  text-align:center; flex:none; color:var(--muted);
+}
+.wlab.lft, .wlab.rgt{ color:var(--red) }
+.wlab.dst{ color:var(--ink); width:52px; text-align:left }
+.tcell{
+  min-width:56px; padding:8px 11px; text-align:center;
+  border:1px solid var(--lineDark); background:var(--panel);
+  font:15px ui-monospace,Menlo,monospace; font-weight:700; color:var(--ink);
+  transition:border-color .15s, background .15s, color .15s;
+}
+.tcell .ti{ display:block; font-size:9px; font-weight:400; color:var(--faint) }
+.tcell.empty{ color:var(--faint); font-weight:400; border-style:dotted }
+.tcell.parent{ border-color:var(--red); border-width:2px; background:var(--redTint); color:var(--red) }
+.tcell.child{ border-style:dashed; border-color:var(--lineDark) }
+.tcell.chosen{ border-color:var(--red); background:var(--redTint); color:var(--red) }
+.pairArrow{
+  font:18px ui-monospace,Menlo,monospace; color:var(--faint); min-width:54px;
+  text-align:center; white-space:nowrap; transition:color .15s; padding-bottom:8px;
+}
+.pairArrow.small{ font-size:12px; min-width:26px }
+.pairArrow.swap{ color:var(--red); font-weight:700 }
+.tripleNote{
+  font:11px/1.4 ui-monospace,Menlo,monospace; color:var(--muted);
+  margin:8px 0 0; min-height:15px;
+}
+.wrow{ display:flex; align-items:center; gap:8px; margin:8px 0 0; min-height:26px;
+       padding-top:7px; border-top:1px solid var(--line) }
+.wcells{
+  display:flex; gap:2px; align-items:center; flex-wrap:nowrap; min-height:24px;
+  flex:1 1 auto;   /* a flex item's automatic min-width is its content size, which defeats
+     the overflow-x below at n=64 (dozens of cells would rather blow the
+     panel out than scroll) -- min-width:0 lets it actually shrink to fit. */
+  min-width:0;
+  overflow-x:auto; padding-bottom:2px;
+}
+.wcell{
+  min-width:26px; padding:3px 5px; text-align:center; flex:none;
+  border:1px solid var(--lineDark); background:var(--panel); color:var(--ink);
+  font:11px/1.3 ui-monospace,Menlo,monospace; font-variant-numeric:tabular-nums;
+  transition:all var(--moveTime) ease;
+}
+.wcell.head{ background:var(--red); color:#fff; border-color:var(--red); font-weight:700 }
+.lanesep{ font:11px ui-monospace,Menlo,monospace; color:var(--redEdge); flex:none }
+.ptr{
+  font:11px/1 ui-monospace,Menlo,monospace; color:var(--muted); min-width:44px;
+  text-align:right; flex:none; font-variant-numeric:tabular-nums;
+}
+
+/* state panel: the phase, then the siftDown call stack --------------------- */
+.stackPanel{ padding:9px 10px }
+/* The two phases have to look different, not just read differently: the build
+   band is an outline, the extract band is filled. Same panel, same place, and
+   you can tell which half of the algorithm is running from across the room. */
+.phaseBand{
+  font:10px/1.35 ui-monospace,Menlo,monospace; text-transform:uppercase;
+  letter-spacing:.07em; padding:5px 7px; margin:0 0 7px;
+  border:1px dotted var(--lineDark); color:var(--faint); background:var(--paper);
+}
+.phaseBand.build{
+  border:1px dashed var(--red); color:var(--red); background:var(--panel);
+}
+.phaseBand.extract{
+  border:1px solid var(--red); color:#fff; background:var(--red); font-weight:700;
+}
+.phaseBand b{ display:block; font-size:11px; letter-spacing:.02em; margin-bottom:2px }
+.stack{
+  display:flex; flex-direction:column-reverse; gap:2px;
+  max-height:118px; overflow-y:auto; font:11px/1.35 ui-monospace,Menlo,monospace;
+}
+.frame{
+  display:flex; align-items:center; gap:5px; padding:2px 5px;
+  border:1px solid transparent; color:var(--muted); white-space:nowrap;
+  transition:background .15s, color .15s, border-color .15s;
+}
+.frame .arrow{ width:12px; flex:none; color:transparent }
+.frame.top{ background:var(--red); color:#fff; border-color:var(--red); font-weight:700 }
+.frame.top .arrow{ color:#fff }
+.frame.sinking{ background:var(--redTint); border-color:var(--redEdge); color:var(--red) }
+.frame .lvl{ opacity:.6; margin-left:auto }
+.stack .empty{ color:var(--faint); font-style:italic; padding:4px 5px }
+
+/* code and history -------------------------------------------------------- */
+.cols{ display:grid; grid-template-columns:minmax(330px,1fr) minmax(300px,1fr); gap:10px; align-items:start }
+.cols .panel{ margin:0 }
+.code{
+  margin:0; font:11px/1.55 ui-monospace,Menlo,monospace; overflow:auto;
+  background:var(--paper); border:1px solid var(--line); padding:6px 0; color:var(--ink);
+  max-height:420px;
+}
+.code .ln{ display:block; padding:0 12px 0 0; white-space:pre; transition:background .18s }
+.code .ln .no{
+  display:inline-block; width:28px; text-align:right; margin-right:12px;
+  color:var(--faint); user-select:none;
+}
+.code .ln.on{ background:var(--redTint); box-shadow:inset 3px 0 0 var(--red) }
+.code .ln.on .no{ color:var(--red) }
+
+.history{
+  margin:0; padding:0; list-style:none; max-height:420px; overflow-y:auto;
+  border:1px solid var(--line); background:var(--paper);
+}
+.history li{
+  display:flex; gap:8px; align-items:baseline; padding:3px 9px;
+  border-bottom:1px solid var(--line);
+  font:11px/1.4 ui-monospace,Menlo,monospace; color:var(--ink);
+}
+.history li:last-child{ border-bottom:none }
+.history li.latest{ background:var(--red); color:#fff }
+.history .n{ color:var(--faint); min-width:32px }
+.history li.latest .n{ color:#fff; opacity:.85 }
+/* build and extract lines are told apart by border style, not a second hue */
+.history .ph{
+  font-size:9px; text-transform:uppercase; letter-spacing:.06em; padding:0 3px;
+  border:1px dashed var(--redEdge); color:var(--muted);
+}
+.history .ph.extract{ border-style:solid }
+.history li.latest .ph{ border-color:#fff; color:#fff }
+.history .took{ margin-left:auto; color:var(--muted) }
+.history li.latest .took{ color:#fff; opacity:.85 }
+.history .empty{ color:var(--faint); padding:8px 9px; font-style:italic }
+
+/* footer ------------------------------------------------------------------ */
+.brand{
+  display:flex; align-items:center; gap:14px;
+  margin:12px 0 0; padding:11px 2px 0; border-top:2px solid var(--red);
+}
+.brandLogo{ height:36px; width:auto; display:block; flex:none }
+.brandLogo.missing{ display:none }
+.brandText{ display:flex; flex-direction:column; gap:1px; line-height:1.25 }
+.brandName{
+  font-weight:700; text-transform:uppercase; letter-spacing:.1em;
+  font-size:.82rem; color:var(--red);
+}
+.brandDept{ font-size:.68rem; color:var(--muted); letter-spacing:.03em }
+.brandMark{
+  flex:none; width:36px; height:36px; background:var(--red); color:#fff;
+  display:none; align-items:center; justify-content:center;
+  font-weight:700; font-size:15px; letter-spacing:.04em;
+}
+.brandMark.show{ display:flex }
+
+@media(max-width:980px){ .views{ grid-template-columns:1fr } }
+@media(max-width:820px){ .midRow, .cols{ grid-template-columns:1fr } }
+@media(prefers-reduced-motion:reduce){ *{ transition:none!important; animation:none!important } }

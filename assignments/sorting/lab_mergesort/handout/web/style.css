@@ -1,0 +1,65 @@
+/* Chico State — white and red.
+   Chico Red #9D2235 is the only colour; everything else is a neutral.
+   Light only: this is a projected teaching page, so it does not follow the
+   system theme. */
+
+:root{
+  --red:#9D2235;
+  --redDark:#7A1A29;
+  --redTint:#FBECEF;        /* wash behind anything currently running */
+  --redEdge:#E8C3CB;
+
+  --paper:#F6F6F5;          /* page */
+  --panel:#FFFFFF;          /* cards */
+  --ink:#1B1B1B;
+  --muted:#77797A;
+  --faint:#A6A8A9;
+  --line:#E3E3E1;
+  --lineDark:#CFCFCC;
+
+  --moveTime:.33s;
+  --nodeFont:10px;
+  --nodeGap:3px;
+}
+
+*{ box-sizing:border-box }
+body{
+  margin:0; background:var(--paper); color:var(--ink);
+  font:15px/1.5 "Montserrat",Arial,Helvetica,sans-serif;
+}
+.wrap{ max-width:900px; margin:0 auto; padding:30px 20px 60px }
+h1{
+  font-size:1.4rem; margin:0 0 .2em; letter-spacing:.02em;
+  text-transform:uppercase; font-weight:700; color:var(--red);
+}
+.sub{ color:var(--muted); margin:0 0 1.2rem }
+.panel{ background:var(--panel); border:1px solid var(--line); border-top:2px solid var(--red);
+        padding:16px 18px; margin:0 0 14px; border-radius:2px }
+.row{ display:flex; gap:10px; align-items:center; flex-wrap:wrap }
+input[type=text]{
+  flex:1 1 260px; padding:8px 10px; border:1px solid var(--line); border-radius:3px;
+  font:14px ui-monospace,Menlo,monospace;
+}
+button{
+  font:inherit; padding:7px 14px; border:1px solid var(--line);
+  background:#fff; border-radius:3px; cursor:pointer;
+}
+button:hover{ border-color:var(--red); color:var(--red) }
+#sortBtn{ background:var(--red); border-color:var(--red); color:#fff; font-weight:600 }
+#sortBtn:hover{ background:var(--redDark); border-color:var(--redDark); color:#fff }
+.status{ color:var(--muted); font-size:.9rem; margin:10px 0 0 }
+
+/* The area your animation draws into. */
+.stage{ position:relative; min-height:160px }
+
+/* One number on screen. Position these however you like. */
+.box{
+  display:inline-flex; align-items:center; justify-content:center;
+  min-width:34px; height:30px; margin:2px;
+  border:1px solid var(--line); border-radius:4px; background:var(--panel);
+  font:13px ui-monospace,Menlo,monospace;
+  /* This one line is what makes movement animate instead of jumping. */
+  transition: all .3s ease;
+}
+.box.comparing{ border-color:var(--hot); color:var(--hot); font-weight:600 }
+.box.placed{ border-color:var(--done); color:var(--done) }

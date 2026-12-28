@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CSCI 580 Honors Project: Algorithm Visualizers</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap">
+<style>
+:root{--red:#9D2235;--paper:#F6F6F5;--ink:#1B1B1B;--muted:#626465;--line:#E3E3E1}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 "Montserrat",Arial,Helvetica,sans-serif;border-top:4px solid var(--red)}
+.wrap{max-width:1160px;margin:0 auto;padding:32px 20px 56px}
+h1{font-size:1.65rem;line-height:1.25;margin:0 0 8px}
+h2{font-size:1.1rem;color:var(--red);margin:38px 0 14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:20px}
+.card{display:block;background:#fff;border:1px solid var(--line);border-top:2px solid var(--red);color:inherit;text-decoration:none}
+.card:hover,.card:focus-visible{border-color:var(--red)}
+.card:focus-visible,li a:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.card img{display:block;width:100%;aspect-ratio:8/5;object-fit:cover;object-position:top;border-bottom:1px solid var(--line)}
+.card div{padding:12px 14px 16px}
+.card h3{font-size:1rem;margin:0 0 4px}
+.card p{margin:0;font-size:.88rem;color:var(--muted)}
+ul{margin:0;padding-left:1.1em}
+li{margin:0 0 7px}
+li a{color:var(--red);font-weight:600}
+</style>
+</head>
+<body>
+<main class="wrap">
+<h1>Algorithm visualizers</h1>
+
+<h2>Sorting</h2>
+<div class="grid">
+<a class="card" href="assignments/sorting/SORTING-LABS.html"><img src="docs/img/sorting-labs.png" alt="Merge sort drawn as a recursion tree beside its C++ code"><div><h3>Six sorting labs</h3><p>Bubble, selection, insertion, merge, quick and heap sort. Each has its animation, the student handout and the C++.</p></div></a>
+<a class="card" href="assignments/sort_race/web/index.html"><img src="docs/img/sort-race.png" alt="Sorting algorithms racing on the same array"><div><h3>Sorting side by side</h3><p>The same six sorts race on one array and one clock, to show where each spends its work.</p></div></a>
+</div>
+
+<h2>Path finding</h2>
+<div class="grid">
+<a class="card" href="assignments/lab_astar/solution/index.html"><img src="docs/img/astar.png" alt="A* search on a maze"><div><h3>A* lab</h3><p>Draw walls, switch heuristics, and see when a guess makes A* return the wrong route.</p></div></a>
+<a class="card" href="assignments/lab_astar/v2/index.html"><img src="docs/img/astar-v2.png" alt="A* search colored by expansion order"><div><h3>A* V2: what the heuristic decides</h3><p>Adds the comparison behind each step: expansion order, heuristic error and the runner-up.</p></div></a>
+<a class="card" href="assignments/astar_dstar/web/index.html"><img src="docs/img/astar-dstar.png" alt="A* and D* Lite crossing the same map"><div><h3>A* and D* Lite side by side</h3><p>Two robots meet walls they did not know about. One plans again from nothing, the other repairs its plan.</p></div></a>
+<a class="card" href="assignments/lab_rtaa/web/index.html"><img src="docs/img/rtaa.png" alt="Real-Time Adaptive A* updating its heuristic on a grid"><div><h3>Real-Time Adaptive A*</h3><p>Watch the heuristic improve after every search, following Koenig and Likhachev (2006). The C++ Benchmark tab needs a local server.</p></div></a>
+</div>
+
+<h2>Parallel programming</h2>
+<div class="grid">
+<a class="card" href="assignments/lab_parallel/web/index.html"><img src="docs/img/parallel.png" alt="Timeline of four threads with their stacks and locks"><div><h3>Threads, memory and locks</h3><p>A replay of a real Rust program: each thread, its stack, the shared heap and every lock.</p></div></a>
+</div>
+
+<h2>The research</h2>
+<ul>
+<li><a href="report/out/ideas.pdf">Assignment ideas</a> (PDF, 4 pages): start here</li>
+<li><a href="report/out/research.pdf">What the research found</a> (PDF, 8 pages)</li>
+<li><a href="report/out/attack-surface.pdf">Every design and how it was attacked</a> (PDF, 44 pages)</li>
+<li><a href="docs/handbook.html">Assignment redesign handbook</a> (web page)</li>
+</ul>
+</main>
+</body>
+</html>

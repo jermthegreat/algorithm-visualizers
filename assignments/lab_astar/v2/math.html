@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A* Math Audit</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap">
+<style>
+/* Same palette as the visualizer: Chico red on white, one blue for "open". */
+:root{
+  --red:#9D2235; --redDark:#7A1A29; --redTint:#FBECEF; --redEdge:#E8C3CB;
+  --paper:#F6F6F5; --panel:#FFFFFF; --ink:#1B1B1B; --muted:#5F6162;
+  --line:#E3E3E1; --lineDark:#CFCFCC;
+  --open:#D6E4F5; --openEdge:#9DBCE0; --good:#1F7A4D; --goodTint:#E3F1EA;
+  --codeBg:#FAFAF9;
+}
+*{ box-sizing:border-box }
+body{ margin:0; background:var(--paper); color:var(--ink);
+      font:16px/1.6 Montserrat, system-ui, sans-serif }
+.wrap{ max-width:940px; margin:0 auto; padding:32px 16px 64px }
+header{ border-left:6px solid var(--red); padding:4px 0 4px 18px; margin-bottom:28px }
+h1{ margin:0; font-size:1.7rem; letter-spacing:.02em; color:var(--red); text-transform:uppercase }
+header p{ margin:8px 0 0; color:var(--muted) }
+nav{ background:var(--panel); border:1px solid var(--line); padding:14px 18px; margin-bottom:28px }
+nav b{ font-size:.72rem; letter-spacing:.1em; text-transform:uppercase; color:var(--muted) }
+nav ol{ margin:6px 0 0; padding-left:22px; columns:2; column-gap:32px }
+nav a{ color:var(--red) }
+section{ background:var(--panel); border:1px solid var(--line); border-top:3px solid var(--red);
+         padding:6px 24px 20px; margin-bottom:22px }
+h2{ font-size:1.15rem; margin:16px 0 8px; color:var(--red) }
+h3{ font-size:.95rem; color:var(--ink); margin:20px 0 6px }
+p{ margin:8px 0 }
+.formula{ font-family:ui-monospace, Menlo, monospace; font-size:1.02rem; background:var(--redTint);
+          border-left:3px solid var(--red); padding:10px 14px; margin:12px 0; overflow-x:auto }
+pre{ background:var(--codeBg); border:1px solid var(--line); padding:12px 14px; margin:10px 0;
+     overflow-x:auto; font:13px/1.5 ui-monospace, Menlo, monospace }
+pre .ln{ color:#A6A8A9; user-select:none }
+pre .hl{ background:#FFF3B0 }
+.src{ font-size:.78rem; color:var(--muted); margin-top:-4px }
+code{ font-family:ui-monospace, Menlo, monospace; font-size:.92em; background:var(--codeBg);
+      padding:1px 4px; border:1px solid var(--line) }
+table{ border-collapse:collapse; width:100%; margin:10px 0; font-size:.92rem }
+th, td{ border:1px solid var(--line); padding:6px 10px; text-align:left; vertical-align:top }
+th{ background:var(--paper); font-size:.82rem; color:var(--muted) }
+td.num, th.num{ text-align:right; font-family:ui-monospace, Menlo, monospace }
+tr.win td{ background:var(--goodTint) }
+tr.bad td{ background:var(--redTint) }
+.ok{ color:var(--good); font-weight:700 }
+.no{ color:var(--red); font-weight:700 }
+.tablewrap{ overflow-x:auto }
+.note{ border:1px solid var(--openEdge); background:var(--open); padding:10px 14px; margin:12px 0; font-size:.94rem }
+.calc{ display:flex; flex-wrap:wrap; gap:14px; align-items:center; margin:10px 0 }
+.calc label{ font-size:.78rem; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); font-weight:600 }
+.calc input{ width:70px; font:inherit; padding:5px 8px; border:1px solid var(--lineDark); margin-left:6px }
+.verdict{ font-weight:700; color:var(--good) }
+a.back{ color:var(--red); font-weight:600 }
+@media (max-width:640px){ nav ol{ columns:1 } section{ padding:4px 14px 16px } h1{ font-size:1.3rem } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>A* Math Audit</h1>
+  <p>Every number the visualizer shows, where it comes from, and how it was checked.
+     Code excerpts are copied from <code>v2/script.js</code>, with line numbers.
+     <a class="back" href="index.html">Open the visualizer &rarr;</a></p>
+</header>
+
+<nav>
+  <b>Contents</b>
+  <ol>
+    <li><a href="#setup">The grid and the costs</a></li>
+    <li><a href="#heur">The four heuristics</a></li>
+    <li><a href="#search">The search loop</a></li>
+    <li><a href="#ties">Tie-breaking</a></li>
+    <li><a href="#safety">Admissibility and consistency</a></li>
+    <li><a href="#forced">Why A* expanded what it did</a></li>
+    <li><a href="#overlays">The overlays</a></li>
+    <li><a href="#graph">Graph mode and the worked example</a></li>
+    <li><a href="#verify">How it was verified</a></li>
+    <li><a href="#limits">Modelling choices</a></li>
+  </ol>
+</nav>
+
+<!-- 1 ------------------------------------------------------------------ -->
+<section id="setup">
+  <h2>1. The grid and the costs</h2>
+  <p>The map is an N&times;N grid. Each cell is open or a wall. A move goes to a neighbouring
+     open cell and <b>every move costs 1</b>. With 4-way movement the neighbours are up, down,
+     left and right. With 8-way movement the four diagonals are added, and a diagonal step also
+     costs 1.</p>
+  <p>For every cell <i>n</i> the visualizer tracks three numbers:</p>
+  <table>
+    <tr><th>Symbol</th><th>Meaning</th><th>Where it comes from</th></tr>
+    <tr><td><b>g(n)</b></td><td>The cost of the best route found so far from the start to <i>n</i></td><td>Counted by the search: parent's g + 1</td></tr>
+    <tr><td><b>h(n)</b></td><td>The estimate of the remaining cost from <i>n</i> to the goal</td><td>The heuristic formula</td></tr>
+    <tr><td><b>f(n)</b></td><td>The estimated cost of a complete route through <i>n</i></td><td>g(n) + h(n)</td></tr>
+  </table>
+  <div class="formula">f(n) = g(n) + h(n)</div>
+  <p>A* always expands the open cell with the smallest f. On the board, the large number in each
+     cell is f, the small top-left number is g and the small top-right number is h.</p>
+</section>
+
+<!-- 2 ------------------------------------------------------------------ -->
+<section id="heur">
+  <h2>2. The four heuristics</h2>
+  <p>Let <b>dr</b> and <b>dc</b> be how many rows and columns the cell is from the goal. Every
+     heuristic is a formula in dr and dc only. None of them looks at the walls.</p>
+  <div class="tablewrap"><table>
+    <tr><th>Heuristic</th><th>Formula</th><th>It is the exact distance when&hellip;</th></tr>
+    <tr><td>Zero</td><td><code>0</code></td><td>never (A* becomes Dijkstra's algorithm)</td></tr>
+    <tr><td>Manhattan</td><td><code>dr + dc</code></td><td>there are no walls and movement is 4-way</td></tr>
+    <tr><td>Euclidean</td><td><code>&radic;(dr&sup2; + dc&sup2;)</code></td><td>any direction is allowed (a straight line)</td></tr>
+    <tr><td>Chebyshev</td><td><code>max(dr, dc)</code></td><td>there are no walls and movement is 8-way with diagonal cost 1</td></tr>
+  </table></div>
+<pre><span class="ln">80 </span>var HEUR = {
+<span class="ln">81 </span>  zero:      function (dr, dc) { return 0; },
+<span class="ln">82 </span>  manhattan: function (dr, dc) { return dr + dc; },
+<span class="ln">83 </span>  euclidean: function (dr, dc) { return Math.sqrt(dr * dr + dc * dc); },
+<span class="ln">84 </span>  chebyshev: function (dr, dc) { return Math.max(dr, dc); }
+<span class="ln">85 </span>};
+<span class="ln">86 </span>
+<span class="ln">87 </span>function hAt(r, c) {
+<span class="ln">88 </span>  var base = HEUR[heuristicName](Math.abs(r - gr), Math.abs(c - gc));
+        &hellip;
+<span class="ln">92 </span>  var floor = learned[idx(r, c)];
+<span class="ln">93 </span>  return (floor > base) ? floor : base;
+<span class="ln">94 </span>}</pre>
+  <p class="src"><code>gr, gc</code> are the goal's row and column. <code>learned</code> is an
+     empty table reserved for a future adaptive heuristic; while it is empty,
+     <code>hAt</code> returns exactly the formula.</p>
+
+  <h3>The four always come in the same order</h3>
+  <div class="formula">0 &le; max(dr, dc) &le; &radic;(dr&sup2; + dc&sup2;) &le; dr + dc</div>
+  <p>So Zero is the most cautious estimate and Manhattan the boldest. A bolder estimate expands
+     fewer cells, but only as long as it never overestimates (section 5).</p>
+
+  <h3>Try it</h3>
+  <div class="calc">
+    <label>dr <input id="dr" type="number" min="0" max="99" value="3"></label>
+    <label>dc <input id="dc" type="number" min="0" max="99" value="4"></label>
+  </div>
+  <div class="tablewrap"><table id="calcTable"></table></div>
+  <p id="calcNote" class="src"></p>
+</section>
+
+<!-- 3 ------------------------------------------------------------------ -->
+<section id="search">
+  <h2>3. The search loop</h2>
+  <p>The page follows the handout's pseudocode line for line. Each line, and the code that
+     implements it:</p>
+  <div class="tablewrap"><table>
+    <tr><th>Pseudocode</th><th>Code (<code>search()</code>)</th><th class="num">Line</th></tr>
+    <tr><td>Remove the node with the smallest f from the open list</td><td><code>var cur = heap.pop();</code></td><td class="num">1084</td></tr>
+    <tr><td>If it was already expanded, it is an old copy: discard it</td><td><code>if (closedSet[cur.idx]) { &hellip; continue; }</code></td><td class="num">1088</td></tr>
+    <tr><td>Stop when the goal is <b>expanded</b>, not when it is first discovered</td><td><code>if (cur.idx === gi) { finish(&hellip;); return; }</code></td><td class="num">1123</td></tr>
+    <tr><td>Cost of reaching a neighbour through this node</td><td><code>var ng = gScore[cur.idx] + 1;</code></td><td class="num">1161</td></tr>
+    <tr><td>Only if that is cheaper than the best known route</td><td><code>if (ng &lt; gScore[ni])</code></td><td class="num">1164</td></tr>
+    <tr><td>Record it and add the neighbour to the open list with f = g + h</td><td><code>heap.push({ idx: ni, g: ng, f: ng + nh });</code></td><td class="num">1169</td></tr>
+  </table></div>
+<pre><span class="ln">1084 </span>    var cur = heap.pop();
+        &hellip;
+<span class="ln">1088 </span>    if (closedSet[cur.idx]) { &hellip; continue; }      <span class="ln">// stale copy</span>
+<span class="ln">1099 </span>    closedSet[cur.idx] = 1;
+<span class="ln">1101 </span>    expandedCount++;
+        &hellip;
+<span class="ln">1123 </span>    if (cur.idx === gi) { &hellip; finish(myToken, cur.g); return; }
+        &hellip;
+<span class="ln">1152 </span>      if (closedSet[ni]) { &hellip; continue; }          <span class="ln">// already expanded</span>
+<span class="hl"><span class="ln">1161 </span>      var ng = gScore[cur.idx] + 1;          // every step costs 1, diagonal too</span>
+<span class="ln">1162 </span>      var nh = hAt(nr, nc);
+<span class="hl"><span class="ln">1164 </span>      if (ng &lt; gScore[ni]) {</span>
+<span class="ln">1166 </span>        gScore[ni] = ng;
+<span class="ln">1167 </span>        cameFrom[ni] = cur.idx;
+<span class="hl"><span class="ln">1169 </span>        heap.push({ idx: ni, g: ng, f: ng + nh });</span></pre>
+
+  <h3>Why the goal test is on expansion</h3>
+  <p>When the goal is first discovered, a cheaper route to it may still be waiting in the open
+     list. Once it comes off the open list, no open node promises a lower f. If h never
+     overestimates, no cheaper route can exist. Testing on discovery is a classic bug, and the
+     self-test plants it to confirm the suite detects it.</p>
+
+  <h3>Rebuilding the route</h3>
+  <p>Every time a cell's g improves, <code>cameFrom</code> records which cell it came from.
+     After the goal is expanded, <code>pathTo()</code> (line 799) follows those links back from
+     the goal to the start and reverses them.</p>
+</section>
+
+<!-- 4 ------------------------------------------------------------------ -->
+<section id="ties">
+  <h2>4. Tie-breaking</h2>
+  <p>The open list is a binary heap. When two cells have the same f, a second rule decides which
+     comes off first:</p>
+<pre><span class="ln">372 </span>Heap.prototype.less = function (x, y) {
+<span class="ln">373 </span>  if (Math.abs(x.f - y.f) > 1e-9) return x.f &lt; y.f;
+<span class="ln">374 </span>  if (tieLargerG) return x.g > y.g;    // larger g comes off first
+<span class="ln">375 </span>  if (tieRandom) return x.r &lt; y.r;     // random key drawn at push
+<span class="ln">376 </span>  return false;                        // no second key: layout decides
+<span class="ln">377 </span>};</pre>
+  <div class="tablewrap"><table>
+    <tr><th>Rule</th><th>Among equal f, expand&hellip;</th></tr>
+    <tr><td>random (default)</td><td>a random one; each entry gets a random key when it is added</td></tr>
+    <tr><td>none</td><td>whichever the heap's internal layout puts first</td></tr>
+    <tr><td>prefer larger g</td><td>the one furthest from the start, which is usually nearest the goal</td></tr>
+  </table></div>
+  <p><b>Tie-breaking never changes the route cost, only how many cells are expanded.</b> It
+     matters most when the heuristic is exact. On open ground with 4-way movement Manhattan is
+     exact, so every cell on every shortest route has the same f, and the tie rule makes every
+     decision. Measured on map 3 (Manhattan):</p>
+  <table>
+    <tr><th>Tie rule</th><th class="num">Route cost</th><th class="num">Cells expanded</th></tr>
+    <tr><td>none</td><td class="num">13</td><td class="num">48</td></tr>
+    <tr class="win"><td>prefer larger g</td><td class="num">13</td><td class="num">14</td></tr>
+  </table>
+  <p class="src">The 14 cells are the route itself: the least work possible.</p>
+</section>
+
+<!-- 5 ------------------------------------------------------------------ -->
+<section id="safety">
+  <h2>5. Admissibility and consistency</h2>
+  <p>Let <b>h*(n)</b> be the <i>true</i> cheapest remaining cost from <i>n</i> to the goal, walls
+     included.</p>
+  <div class="formula">Admissible: &nbsp; h(n) &le; h*(n) &nbsp; for every cell n</div>
+  <div class="formula">Consistent: &nbsp; h(n) &le; cost(n, n&prime;) + h(n&prime;) &nbsp; for every move n &rarr; n&prime;, &nbsp; and h(goal) = 0</div>
+  <p><b>Admissible</b> means the estimate never promises more than the truth, so A* returns the
+     cheapest route. <b>Consistent</b> means the estimate never drops by more than the cost of one
+     step. That guarantees a cell's g is final when it is first expanded, so already-expanded
+     neighbours can safely be skipped. Every consistent heuristic is also admissible.</p>
+
+  <h3>How the page computes h*</h3>
+  <p>The page runs a breadth-first search backwards from the goal. Every move costs 1, so the
+     breadth-first distance is exactly the true cheapest cost. Cells that cannot reach the goal
+     are left out: any estimate is admissible for them.</p>
+<pre><span class="ln">434 </span>function trueDistances() {
+<span class="ln">435 </span>  var d = new Array(N * N).fill(-1);
+        &hellip;
+<span class="ln">438 </span>  d[gi] = 0;
+<span class="ln">439 </span>  var q = [gi], D = dirs();
+<span class="ln">440 </span>  for (var qi = 0; qi &lt; q.length; qi++) {
+        &hellip;   for each open neighbour not yet reached:
+<span class="ln">447 </span>      d[ni] = d[cur] + 1;
+<span class="ln">448 </span>      q.push(ni);</pre>
+
+  <h3>The two checks, as coded</h3>
+<pre><span class="ln">521 </span>        var okA = hv &lt;= d[i] + 1e-9;           <span class="ln">// admissible: h(n) &le; h*(n)</span>
+        &hellip;
+<span class="ln">536 </span>        var slack = hv - (1 + hn);             <span class="ln">// consistent: h(n) &le; 1 + h(n')</span></pre>
+  <p class="src"><code>1e-9</code> is a small tolerance, so that rounding in &radic; does not count
+     as a violation.</p>
+
+  <h3>Which heuristics are safe</h3>
+  <div class="tablewrap"><table>
+    <tr><th>Heuristic</th><th>4-way movement</th><th>8-way movement (diagonal costs 1)</th></tr>
+    <tr><td>Zero</td><td class="ok">admissible, consistent</td><td class="ok">admissible, consistent</td></tr>
+    <tr><td>Chebyshev</td><td class="ok">admissible, consistent</td><td class="ok">admissible, consistent (exact on open ground)</td></tr>
+    <tr><td>Euclidean</td><td class="ok">admissible, consistent</td><td class="no">overestimates: one diagonal step costs 1, but &radic;2 &asymp; 1.41</td></tr>
+    <tr><td>Manhattan</td><td class="ok">admissible, consistent (exact on open ground)</td><td class="no">overestimates: one diagonal step costs 1, but 1 + 1 = 2</td></tr>
+  </table></div>
+  <p>Under 8-way movement this has a measurable cost. Over about 400 random maps per size
+     (28% walls), Manhattan returned a <b>longer-than-shortest</b> route on 7.5% of 12&times;12
+     maps and 44.9% of 40&times;40 maps. Euclidean did so on 0.8% and 12.0%.</p>
+</section>
+
+<!-- 6 ------------------------------------------------------------------ -->
+<section id="forced">
+  <h2>6. Why A* expanded what it did</h2>
+  <p>Let <b>C*</b> be the cost of the shortest route, and let f*(n) = (true distance from the start
+     to <i>n</i>) + h(n). For a consistent heuristic, A* <b>must</b> expand every cell with
+     f*(n) &lt; C*, and <b>can never</b> expand a cell with f*(n) &gt; C*. Cells with exactly
+     f*(n) = C* are decided by tie-breaking. So the number of expansions always lies in a range
+     set by the map:</p>
+  <div class="formula">#{ n : f*(n) &lt; C* } &nbsp;&le;&nbsp; cells expanded &nbsp;&le;&nbsp; #{ n : f*(n) &le; C* }</div>
+<pre><span class="ln">481 </span>function forcedRange(C) {
+<span class="ln">482 </span>  var ds = distancesFromStart(), lo = 0, hi = 0, reach = 0;
+        &hellip;
+<span class="ln">487 </span>    var f = ds[i] + hAt(rowOf(i), colOf(i));
+<span class="ln">488 </span>    if (f &lt; C - 1e-9) { lo++; forcedCell[i] = 1; }
+<span class="ln">489 </span>    if (f &lt;= C + 1e-9) hi++;</pre>
+  <p>The "Mark forced" option draws this. Cells with a blue outline were compulsory; cells with
+     gold hatching were tie-break choices. When a run "explores too much", this shows whether the
+     extra work was required or merely chosen.</p>
+  <p>This range is also one of the strongest tests. A search that stops on discovery, or orders the
+     open list by g instead of f, lands outside it.</p>
+</section>
+
+<!-- 7 ------------------------------------------------------------------ -->
+<section id="overlays">
+  <h2>7. The overlays</h2>
+  <div class="tablewrap"><table>
+    <tr><th>Overlay</th><th>What is computed</th><th>Code</th><th>What it shows</th></tr>
+    <tr><td>f contours</td><td><code>&lfloor;g(n) + h(n)&rfloor;</code>, grouped into bands</td><td><code>bandOf()</code>, line 137</td><td>A* finishes one band before starting the next, so the bands are the search order.</td></tr>
+    <tr><td>h error</td><td><code>h*(n) &minus; h(n)</code></td><td><code>fieldFill()</code>, line 187</td><td>Blue: the estimate is too low by that much. White: exact. Red: the estimate is too high (not admissible).</td></tr>
+    <tr><td>Expansion order</td><td>The step at which each cell was expanded</td><td><code>expandOrder[]</code></td><td>The whole run as one image.</td></tr>
+    <tr><td>Tree arrows</td><td><code>cameFrom[n]</code></td><td>line 1167</td><td>The tree the search builds; the route is the branch from the goal back to the start.</td></tr>
+    <tr><td>Runner-up</td><td>The best other entry still on the open list, and its f</td><td><code>noteDecision()</code>, line 291</td><td>What lost each step, and by how much; whether it was a tie.</td></tr>
+  </table></div>
+  <p>The runner-up search ignores out-of-date copies, so it reports only real competitors: entries
+     whose cell is already expanded, or whose g has since been improved, are skipped.</p>
+</section>
+
+<!-- 8 ------------------------------------------------------------------ -->
+<section id="graph">
+  <h2>8. Graph mode and the worked example</h2>
+  <p>Graph mode runs the same loop, with two differences: an edge has a weight <i>w</i> instead of
+     cost 1, and h(n) is a number typed in for each node rather than a formula.</p>
+<pre><span class="ln">1886 </span>      var ng = gG[cur.idx] + w, nh = gNodes[ni].h;
+<span class="ln">1891 </span>        heap.push({ idx: ni, g: ng, f: ng + nh });</pre>
+  <p>The true cost h*(n) for each node comes from Dijkstra's algorithm run backwards from the goal
+     (<code>gTrueCost()</code>, line 1541).</p>
+
+  <h3>The worked example (Assignment 2)</h3>
+  <p>Edges: S&ndash;A 3, S&ndash;B 2, S&ndash;C 1, A&ndash;D 6, D&ndash;F 1, F&ndash;G 1,
+     B&ndash;E 4, E&ndash;G 8, C&ndash;G 20.<br>
+     Heuristic: h(S)=10, h(A)=7, h(B)=10, h(C)=15, h(D)=1, h(E)=8, h(F)=1, h(G)=0.</p>
+
+  <h3>Step by step</h3>
+  <div class="tablewrap"><table>
+    <tr><th class="num">Step</th><th>Expand</th><th>Its f</th><th>Neighbours added or improved</th><th>Open list after (by f)</th></tr>
+    <tr><td class="num">1</td><td>S</td><td>0 + 10 = 10</td><td>A: 3 + 7 = 10 &nbsp; B: 2 + 10 = 12 &nbsp; C: 1 + 15 = 16</td><td>A 10, B 12, C 16</td></tr>
+    <tr><td class="num">2</td><td>A</td><td>3 + 7 = 10</td><td>D: 3 + 6 = 9, f = 9 + 1 = 10</td><td>D 10, B 12, C 16</td></tr>
+    <tr><td class="num">3</td><td>D</td><td>9 + 1 = 10</td><td>F: 9 + 1 = 10, f = 10 + 1 = 11</td><td>F 11, B 12, C 16</td></tr>
+    <tr><td class="num">4</td><td>F</td><td>10 + 1 = 11</td><td>G: 10 + 1 = 11, f = 11 + 0 = 11</td><td>G 11, B 12, C 16</td></tr>
+    <tr class="win"><td class="num">5</td><td>G</td><td>11 + 0 = 11</td><td colspan="2">Goal expanded: stop. <b>Route S&ndash;A&ndash;D&ndash;F&ndash;G, cost 11, 5 nodes expanded.</b></td></tr>
+  </table></div>
+  <p>This matches the PDF and the page's own output. B and C are never expanded: their f
+     (12 and 16) is never the lowest.</p>
+
+  <h3>Admissibility: h(n) &le; h*(n)</h3>
+  <div class="tablewrap"><table>
+    <tr><th>Node</th><th class="num">h(n)</th><th class="num">h*(n)</th><th>Cheapest route to G</th><th>Verdict</th></tr>
+    <tr><td>S</td><td class="num">10</td><td class="num">11</td><td>S&ndash;A&ndash;D&ndash;F&ndash;G</td><td class="ok">ok</td></tr>
+    <tr><td>A</td><td class="num">7</td><td class="num">8</td><td>A&ndash;D&ndash;F&ndash;G</td><td class="ok">ok</td></tr>
+    <tr><td>B</td><td class="num">10</td><td class="num">12</td><td>B&ndash;E&ndash;G</td><td class="ok">ok</td></tr>
+    <tr class="bad"><td>C</td><td class="num">15</td><td class="num">12</td><td>C&ndash;S&ndash;A&ndash;D&ndash;F&ndash;G</td><td class="no">overestimates by 3</td></tr>
+    <tr><td>D</td><td class="num">1</td><td class="num">2</td><td>D&ndash;F&ndash;G</td><td class="ok">ok</td></tr>
+    <tr><td>E</td><td class="num">8</td><td class="num">8</td><td>E&ndash;G</td><td class="ok">ok (exact)</td></tr>
+    <tr><td>F</td><td class="num">1</td><td class="num">1</td><td>F&ndash;G</td><td class="ok">ok (exact)</td></tr>
+    <tr><td>G</td><td class="num">0</td><td class="num">0</td><td>&mdash;</td><td class="ok">ok</td></tr>
+  </table></div>
+
+  <h3>Consistency: h(n) &le; w(n, n&prime;) + h(n&prime;)</h3>
+  <p>Every edge passes in both directions except one:</p>
+  <div class="formula">C &rarr; S: &nbsp; h(C) = 15 &nbsp; &gt; &nbsp; w(C, S) + h(S) = 1 + 10 = 11 &nbsp;&nbsp; (fails by 4)</div>
+  <p>The heuristic is therefore neither admissible nor consistent at C. A* still returns the
+     cheapest route here, because C (f = 16) never reaches the front of the open list before the
+     goal does. The page reports both failures, matching the tables in the PDF.</p>
+</section>
+
+<!-- 9 ------------------------------------------------------------------ -->
+<section id="verify">
+  <h2>9. How it was verified</h2>
+  <p>One command, <code>sh check.sh</code>, runs every check below. It compares the page against a
+     separately written C++ implementation and against independent reference algorithms. The
+     results below are from the version 2 page, run on 22 October.</p>
+  <div class="tablewrap"><table>
+    <tr><th>Check</th><th>Compared against</th><th>Result</th></tr>
+    <tr><td>Route cost on every map, with every heuristic</td><td>Breadth-first search</td><td class="ok">all match</td></tr>
+    <tr><td>Heuristic values, 225 offsets &times; 4 heuristics</td><td>The formulas, in C++ and JavaScript</td><td class="ok">all correct</td></tr>
+    <tr><td>g of every expanded cell</td><td>Breadth-first search from the start</td><td class="ok">68,136 checked, none wrong where the heuristic guarantees it</td></tr>
+    <tr><td>Every route continuous, avoids walls, length = cost</td><td>The map</td><td class="ok">64 routes, 0 bad</td></tr>
+    <tr><td>Expansion count inside the forced range (section 6)</td><td>The map's f* values</td><td class="ok">96 combinations, 0 outside</td></tr>
+    <tr><td>Graph mode</td><td>An independent Dijkstra, 300 random graphs</td><td class="ok">every admissible run cheapest</td></tr>
+    <tr><td>C++ and JavaScript on the same maps</td><td>Each other, 4-way and 8-way</td><td class="ok">160 route costs, 0 disagreements</td></tr>
+    <tr><td>Worked example</td><td>The Assignment 2 PDF</td><td class="ok">route, cost, order, h, t(n) and both check tables match</td></tr>
+  </table></div>
+  <h3>Does the suite actually catch mistakes?</h3>
+  <p>A self-test plants nine classic bugs, one at a time, and confirms that each one makes the
+     suite fail. All nine are caught.</p>
+  <div class="tablewrap"><table>
+    <tr><th>Planted bug</th><th>Caught by</th></tr>
+    <tr><td>Stop when the goal is discovered instead of expanded</td><td>expansion range</td></tr>
+    <tr><td>Open list ordered by g instead of f</td><td>expansion range, C++ vs JS</td></tr>
+    <tr><td>A step costs 2 instead of 1</td><td>route costs, g values, routes</td></tr>
+    <tr><td>Closed set overwritten by a browser built-in</td><td>name-collision check, C++ vs JS</td></tr>
+    <tr><td>Diagonal step adds 0 to g</td><td>g values, routes</td></tr>
+    <tr><td>Graph edge cost counted twice</td><td>graph vs Dijkstra</td></tr>
+    <tr><td>Chebyshev uses min instead of max</td><td>heuristic values</td></tr>
+    <tr><td>Euclidean missing the square root</td><td>heuristic values, C++ vs JS</td></tr>
+    <tr><td>JavaScript heuristic returns the wrong distance</td><td>heuristic values, g values, C++ vs JS</td></tr>
+  </table></div>
+</section>
+
+<!-- 10 ----------------------------------------------------------------- -->
+<section id="limits">
+  <h2>10. Modelling choices</h2>
+  <ul>
+    <li><b>Diagonal steps cost 1, not &radic;2.</b> This is the assignment's rule, chosen so that
+        8-way movement breaks Manhattan and Euclidean (section 5). With &radic;2 diagonals, Euclidean
+        would stay admissible.</li>
+    <li><b>Random tie-breaking changes the expansion count from run to run, never the route
+        cost.</b> The C++ program has no random rule, so the C++/JavaScript comparison runs with
+        random tie-breaking off.</li>
+    <li><b>Improving a cell's g adds a new entry to the heap</b> rather than updating the old one.
+        The old entry is discarded when it comes off (line 1088). It is not counted as an
+        expansion.</li>
+    <li><b>Comparisons use a tolerance of 10<sup>&minus;9</sup></b>, so that rounding in Euclidean
+        distances is never mistaken for a violation or a tie.</li>
+  </ul>
+</section>
+
+</div>
+
+<script>
+// The calculator uses the same four formulas as script.js lines 81-84.
+(function () {
+  var dr = document.getElementById("dr"), dc = document.getElementById("dc");
+  function fmt(x) { return Number.isInteger(x) ? String(x) : x.toFixed(2); }
+  function draw() {
+    var r = Math.max(0, Math.abs(+dr.value || 0)), c = Math.max(0, Math.abs(+dc.value || 0));
+    var rows = [
+      ["Zero", 0],
+      ["Chebyshev", Math.max(r, c)],
+      ["Euclidean", Math.sqrt(r * r + c * c)],
+      ["Manhattan", r + c]
+    ];
+    var t4 = r + c, t8 = Math.max(r, c);
+    var html = "<tr><th>Heuristic</th><th class='num'>h</th><th>vs. true 4-way distance (" + t4 +
+               ")</th><th>vs. true 8-way distance (" + t8 + ")</th></tr>";
+    function cmp(h, t) {
+      if (h > t + 1e-9) return "<span class='no'>over by " + fmt(h - t) + "</span>";
+      if (h > t - 1e-9) return "<span class='ok'>exact</span>";
+      return "<span class='ok'>under by " + fmt(t - h) + "</span>";
+    }
+    rows.forEach(function (x) {
+      html += "<tr><td>" + x[0] + "</td><td class='num'>" + fmt(x[1]) + "</td><td>" +
+              cmp(x[1], t4) + "</td><td>" + cmp(x[1], t8) + "</td></tr>";
+    });
+    document.getElementById("calcTable").innerHTML = html;
+    document.getElementById("calcNote").textContent =
+      "True distances are for an empty grid. Walls can only make the true distance longer, " +
+      "which is why a heuristic that is under or exact here stays admissible on any map.";
+  }
+  dr.addEventListener("input", draw); dc.addEventListener("input", draw);
+  draw();
+})();
+</script>
+</body>
+</html>

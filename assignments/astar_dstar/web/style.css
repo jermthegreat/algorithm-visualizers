@@ -1,0 +1,402 @@
+/* The sorting-race palette (Chico red on neutrals; Montserrat), with one colour
+   per planner: a lane, its track bar and its chart line answer "which one is
+   that?" by colour. Light only: it is a projected teaching page. */
+
+
+:root{
+  --red:#9D2235;
+  --redDark:#7A1A29;
+  --redTint:#FBECEF;
+
+  --paper:#F6F6F5;
+  --panel:#FFFFFF;
+  --ink:#1B1B1B;
+  --muted:#6E7071;
+  --faint:#A6A8A9;
+  --line:#E3E3E1;
+  --lineDark:#CFCFCC;
+  --bar:#C9CBCC;
+  --fin:#3B3D3F;
+
+  --tintL:#E6EEF9;          /* left half of a merge, the <= side of a partition */
+  --tintR:#FBEFE3;          /* right half, the > side */
+  --tintOut:#EFEFED;        /* merged output so far */
+
+  --moveTime:.25s;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+*{ box-sizing:border-box }
+body{
+  margin:0; background:var(--paper); color:var(--ink);
+  font:14px/1.5 "Montserrat", Arial, Helvetica, sans-serif;
+}
+.wrap{ max-width:1400px; margin:0 auto; padding:16px 16px 20px }
+.mono{ font-family:var(--mono) }
+code{ font:12px var(--mono) }
+
+.masthead h1{
+  font-size:1.05rem; margin:0; letter-spacing:.1em; font-weight:700;
+  text-transform:uppercase; color:var(--red);
+}
+.masthead h1::before{
+  content:""; display:inline-block; width:4px; height:15px; margin-right:9px;
+  background:var(--red); vertical-align:-2px;
+}
+.sub{ margin:2px 0 12px 13px; color:var(--muted); font-size:.85rem }
+
+.panel{
+  background:var(--panel); border:1px solid var(--line);
+  border-top:2px solid var(--red); padding:10px 12px; margin:0 0 10px;
+  min-width:0;
+}
+.ttl{
+  font-size:.66rem; text-transform:uppercase; letter-spacing:.12em;
+  color:var(--red); margin:0 0 8px; font-weight:700;
+  display:flex; align-items:baseline; gap:10px; flex-wrap:wrap;
+}
+.hint{ text-transform:none; letter-spacing:0; font-weight:400; color:var(--muted); font-size:.74rem }
+
+/* controls ------------------------------------------------------------------ */
+.controls{ position:sticky; top:0; z-index:30; box-shadow:0 2px 8px rgba(0,0,0,.04) }
+.row{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:0 0 7px }
+.row:last-child{ margin-bottom:0 }
+.lbl{
+  font-size:.66rem; text-transform:uppercase; letter-spacing:.1em; color:var(--muted);
+  font-weight:700; min-width:76px;
+}
+.inl{ display:inline-flex; align-items:center; gap:6px; font-size:.78rem; color:var(--muted); white-space:nowrap }
+select, input[type=text]{
+  font:inherit; font-size:.8rem; padding:5px 8px; border:1px solid var(--lineDark);
+  background:var(--panel); color:var(--ink);
+}
+input[type=text]{ flex:1 1 220px; min-width:0; font:12px var(--mono) }
+select:focus, input[type=text]:focus{ outline:2px solid var(--red); outline-offset:-1px }
+button{
+  font:inherit; font-size:.8rem; font-weight:600; padding:5px 12px;
+  border:1px solid var(--lineDark); background:var(--panel); color:var(--ink); cursor:pointer;
+}
+button:hover:not(:disabled){ border-color:var(--red); color:var(--red) }
+button:disabled{ opacity:.4; cursor:default }
+button:focus-visible{ outline:2px solid var(--red); outline-offset:2px }
+button.primary{ background:var(--red); border-color:var(--red); color:#fff; min-width:74px }
+button.primary:hover:not(:disabled){ background:var(--redDark); border-color:var(--redDark); color:#fff }
+input[type=range]{ accent-color:var(--red) }
+.transport #scrub{ flex:1 1 200px; min-width:120px }
+.tLabel{ font:12px var(--mono); min-width:110px; font-variant-numeric:tabular-nums }
+#speed{ width:84px }
+#speedLabel{ min-width:44px; font-size:11px; color:var(--ink) }
+
+.chips{ display:flex; gap:6px; flex-wrap:wrap }
+.chip{
+  display:inline-flex; align-items:center; gap:7px; padding:4px 11px 4px 8px;
+  border:1px solid var(--lineDark); background:var(--panel); font-size:.8rem; font-weight:600;
+  color:var(--muted); cursor:pointer; user-select:none;
+}
+.chip i{ width:11px; height:11px; border:2px solid var(--c); display:inline-block }
+.chip.on{ color:var(--ink); border-color:var(--c); box-shadow:inset 0 -2px 0 var(--c) }
+.chip.on i{ background:var(--c) }
+.chip .o{ font-weight:400; color:var(--faint); font-size:.72rem }
+
+/* tabs ------------------------------------------------------------------------ */
+.tabs{ display:flex; gap:2px; margin:0 0 10px; border-bottom:1px solid var(--lineDark) }
+.tabs button{
+  border:none; border-bottom:3px solid transparent; background:none; padding:7px 16px;
+  color:var(--muted); font-size:.82rem;
+}
+.tabs button.on{ color:var(--red); border-bottom-color:var(--red) }
+.tabPage[hidden]{ display:none }
+.tabIntro{ margin:0 0 10px; color:var(--muted); font-size:.82rem }
+
+/* the race track ------------------------------------------------------------ */
+.track{ position:relative; cursor:pointer; user-select:none }
+.trow{ display:grid; grid-template-columns:96px minmax(0,1fr) 170px; gap:10px; align-items:center; height:22px }
+.trow .nm{ font-size:.78rem; font-weight:600; color:var(--c); white-space:nowrap }
+.trow .bar{ position:relative; height:12px; background:var(--paper); border:1px solid var(--line) }
+.trow .ghost{ position:absolute; left:0; top:0; bottom:0; background:var(--c); opacity:.14 }
+.trow .fill{ position:absolute; left:0; top:0; bottom:0; background:var(--c) }
+.trow .flag{ position:absolute; top:-4px; bottom:-4px; width:2px; background:var(--c) }
+.trow .val{ font:11px var(--mono); color:var(--muted); white-space:nowrap; font-variant-numeric:tabular-nums }
+.trow .val b{ color:var(--ink) }
+.trow.done .val{ color:var(--c) }
+.refs{ position:absolute; left:106px; right:180px; top:0; bottom:0; pointer-events:none }
+.ref{ position:absolute; top:-2px; bottom:-2px; border-left:1px dashed var(--faint) }
+.ref span{
+  position:absolute; bottom:100%; transform:translateX(-50%); white-space:nowrap;
+  font:10px var(--mono); color:var(--muted); background:var(--panel); padding:0 3px;
+}
+.trackPanel{ padding-top:22px }
+.trackPanel .ttl{ margin-top:-12px; margin-bottom:22px }
+.cursorLine{ position:absolute; top:-6px; bottom:-6px; width:0; border-left:2px solid var(--ink); pointer-events:none }
+
+/* lanes ------------------------------------------------------------------------ */
+.lanes{ display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap:10px; margin:0 0 10px }
+.lane{ border-top-color:var(--c); margin:0; display:flex; flex-direction:column }
+.laneHead{ display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; margin:0 0 4px }
+.laneHead h2{ margin:0; font-size:.9rem; font-weight:700; color:var(--c) }
+.bigo{ font:12px var(--mono); color:var(--ink) }
+.bigo .dim{ color:var(--faint); font-size:10.5px }
+.badge{
+  margin-left:auto; font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.08em;
+  padding:2px 8px; border:1px solid var(--line); color:var(--muted); white-space:nowrap;
+}
+.badge.done{ background:var(--c); color:#fff; border-color:var(--c) }
+.codeBtn{ padding:2px 8px; font-size:.7rem }
+.stats{ display:flex; gap:14px; flex-wrap:wrap; font-size:.72rem; color:var(--muted); margin:0 0 2px }
+.stats b{ font:600 13px var(--mono); color:var(--ink); font-variant-numeric:tabular-nums; margin-left:3px }
+.stats .k b{ color:var(--c) }
+/* the popup: what this tick did, and what it taught --------------------------- */
+.pop{
+  position:absolute; top:28px; left:0; transform:translateX(-50%);
+  background:var(--ink); color:#fff; padding:6px 10px 7px; pointer-events:none; z-index:5;
+  font:11.5px/1.4 var(--mono); max-width:min(92%, 380px); white-space:normal;
+  box-shadow:0 4px 14px rgba(0,0,0,.18); opacity:0; transition:opacity .12s;
+}
+.pop.show{ opacity:1 }
+.pop::after{
+  content:""; position:absolute; left:var(--ax, 50%); bottom:-5px; transform:translateX(-50%);
+  border:5px solid transparent; border-bottom:0; border-top-color:var(--ink);
+}
+.pop .ln2{ display:block; color:#c9cbcc }
+.pop .tags{ display:flex; gap:4px; flex-wrap:wrap; margin-top:4px }
+.tag{ font:600 10px/1.5 "Montserrat", Arial, sans-serif; padding:0 6px; background:#fff; color:var(--ink) }
+.tag.good{ background:var(--c); color:#fff; box-shadow:0 0 0 1px #fff inset }
+.tag.waste{ background:#f2d0d6; color:var(--redDark) }
+.tag.up{ background:#ffe9b3; color:#5a3d00 }
+
+.laneFoot{ font-size:.76rem; color:var(--muted); border-top:1px solid var(--line); padding-top:6px; margin-top:2px; min-height:2.6em }
+.laneFoot b{ color:var(--ink) }
+.code{
+  margin:6px 0 0; font:11px/1.55 var(--mono); overflow-x:auto;
+  background:var(--paper); border:1px solid var(--line); padding:5px 0; color:var(--ink);
+}
+.code[hidden]{ display:none }
+.code .ln{ display:block; padding:0 10px 0 0; white-space:pre }
+.code .ln .no{ display:inline-block; width:24px; text-align:right; margin-right:10px; color:var(--faint) }
+.code .ln.on{ background:color-mix(in srgb, var(--c) 14%, white); box-shadow:inset 3px 0 0 var(--c) }
+.legend{ display:flex; gap:6px 16px; flex-wrap:wrap; align-items:center; font-size:.74rem; color:var(--muted); border-top-color:var(--line) }
+.legend span{ display:inline-flex; align-items:center; gap:6px }
+.sw{ display:inline-block; width:12px; height:12px }
+.sw.hot{ background:var(--red) }
+.sw.fin{ background:var(--fin) }
+.sw.mark{ border:2px solid var(--red); background:#fff }
+.sw.run{ height:0; border-top:2px dashed var(--red); width:16px }
+.sw.rL{ background:var(--tintL); border:1px solid #c9d6ec }
+.sw.rR{ background:var(--tintR); border:1px solid #efd5ba }
+.legNote{ flex-basis:100%; color:var(--muted) }
+/* charts ------------------------------------------------------------------------ */
+.graphGrid{ display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 560px), 1fr)); gap:10px }
+.graphGrid .panel{ margin:0 }
+.graphGrid .span2{ grid-column:1 / -1 }
+.chartCard .ttl select{ font-size:.72rem; padding:2px 4px; margin-left:auto }
+.chart{ position:relative; height:250px }
+.chart.tall{ height:330px }
+.chart.small{ height:120px }
+.chart svg{ display:block; width:100%; height:100%; overflow:visible }
+.chart text{ font:10px "Montserrat", Arial, sans-serif; fill:var(--muted) }
+.chart .axis{ stroke:var(--lineDark) }
+.chart .grid{ stroke:var(--line) }
+.chart .refL{ stroke:var(--ink); stroke-dasharray:4 3; stroke-width:1 }
+.chart .refT{ fill:var(--ink); font-size:10px }
+.chart .cur{ stroke:var(--ink); stroke-width:1; opacity:.55 }
+.chart .series{ fill:none; stroke-width:2 }
+.chart .seriesGhost{ fill:none; stroke-width:2; opacity:.18 }
+.chart .lab{ font-weight:700; font-size:10.5px }
+.chart .empty{ fill:var(--faint) }
+.multiples{ display:grid; grid-template-columns:repeat(auto-fill, minmax(240px,1fr)); gap:8px 14px }
+.mCard h3{ margin:0; font-size:.74rem; color:var(--c) }
+.mCard .cap{ font-size:.7rem; color:var(--muted); margin:0 0 2px; min-height:2.4em }
+.note{ font-size:.8rem; color:var(--ink); margin:8px 0 0; line-height:1.55 }
+.note p{ margin:0 0 4px }
+.note b{ font-weight:700 }
+.note .c{ font-weight:700; color:var(--c) }
+.tip{
+  position:absolute; pointer-events:none; background:var(--ink); color:#fff; padding:4px 8px;
+  font:11px/1.4 var(--mono); white-space:nowrap; z-index:5; display:none;
+}
+.tableWrap{ overflow-x:auto }
+table.data{ border-collapse:collapse; width:100%; font-size:.78rem }
+table.data th{ text-align:right; font-weight:600; color:var(--muted); padding:4px 8px; border-bottom:1px solid var(--lineDark); white-space:nowrap }
+table.data th:first-child, table.data td:first-child{ text-align:left }
+table.data td{ text-align:right; padding:4px 8px; border-bottom:1px solid var(--line); font:12px var(--mono); font-variant-numeric:tabular-nums }
+table.data td.nm{ font:600 .78rem "Montserrat", Arial, sans-serif; color:var(--c) }
+table.data td.q{ background:var(--redTint) }
+
+.foot{ margin:14px 0 0; padding-top:10px; border-top:2px solid var(--red); font-size:.74rem; color:var(--muted) }
+
+@media (max-width:700px){
+  .trow{ grid-template-columns:70px minmax(0,1fr) 110px }
+  .refs{ left:80px; right:120px }
+  .lbl{ min-width:0 }
+  .controls{ position:static }
+}
+@media (prefers-reduced-motion:reduce){ *{ transition:none !important } }
+/* horizontal bar rows (wasted comparisons, per-move effect) ------------------ */
+.hbars{ padding:4px 0 0 }
+.hrow{ display:grid; grid-template-columns:76px minmax(0,1fr) 150px; gap:10px; align-items:center; height:26px }
+.hrow .nm{ font-size:.78rem; font-weight:600; color:var(--c) }
+.hb{ position:relative; height:14px; background:var(--paper) }
+.hg{ position:absolute; left:0; top:0; bottom:0; background:var(--c); opacity:.16 }
+.hu{ position:absolute; left:0; top:0; bottom:0; background:var(--c) }
+.hw{
+  position:absolute; top:0; bottom:0;
+  background:repeating-linear-gradient(135deg, var(--c) 0 2px, #fff 2px 5px); opacity:.8;
+}
+.hv{ font:11px var(--mono); color:var(--muted); white-space:nowrap }
+.hv b{ color:var(--ink) }
+.hkey{ display:flex; gap:16px; font-size:.72rem; color:var(--muted); margin:6px 0 0 86px }
+.hkey span{ display:inline-flex; align-items:center; gap:6px }
+.hkey i{ display:inline-block; width:14px; height:10px }
+.hkey i.u{ background:var(--ink) }
+.hkey i.w{ background:repeating-linear-gradient(135deg, var(--ink) 0 2px, #fff 2px 5px) }
+.hkey i.g{ background:var(--ink); opacity:.16 }
+table.who{ border-collapse:collapse; width:100%; font-size:.74rem }
+table.who th{ font-weight:600; color:var(--muted); padding:3px 4px; font-size:.68rem; cursor:pointer; text-align:center; vertical-align:bottom }
+table.who th:hover{ color:var(--red) }
+table.who td{ text-align:center; padding:5px 4px; font:11px var(--mono); border:1px solid var(--line); cursor:pointer; position:relative }
+table.who td span{ display:block; font-size:9px; color:var(--faint) }
+table.who td.nm{ text-align:left; font:600 .76rem "Montserrat", Arial, sans-serif; color:var(--c); border:none; cursor:default }
+table.who td.r1{ background:#DCEFDD }
+table.who td.r2{ background:#EEF6EE }
+table.who td.rL{ background:#F6DCE1 }
+table.who td.r1 span, table.who td.rL span{ color:var(--ink); font-weight:700 }
+.swTitle{ margin:6px 0 8px }
+.cardGrid{ display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap:10px }
+.cardGrid .panel{ margin:0; border-top-color:var(--c) }
+.swCard h3{ margin:0 0 6px; color:var(--c); font-size:.9rem }
+.swCard ul{ margin:0 0 6px; padding:0; list-style:none; font-size:.78rem; line-height:1.5 }
+.swCard li{ position:relative; padding:0 0 4px 20px }
+.swCard .plus li::before{ content:"+"; position:absolute; left:2px; font-weight:700; color:#2E7D32 }
+.swCard .minus li::before{ content:"\2212"; position:absolute; left:2px; font-weight:700; color:var(--red) }
+.swCard .use{ margin:6px 0 0; padding-top:6px; border-top:1px solid var(--line); font-size:.78rem }
+/* what these words mean -------------------------------------------------------- */
+.words{ padding:8px 12px; border-top-color:var(--line) }
+.words summary{ cursor:pointer; font-size:.74rem; font-weight:700; color:var(--red); text-transform:uppercase; letter-spacing:.1em }
+.wordGrid{ display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap:8px 18px; margin-top:8px }
+.wordGrid b{ font-size:.84rem }
+.wordGrid p{ margin:2px 0 0; font-size:.78rem; line-height:1.45 }
+.wordGrid .eg{ font:11.5px var(--mono); color:var(--muted) }
+.term{ border-bottom:1px dotted currentColor; cursor:help }
+/* how it's calculated ---------------------------------------------------------- */
+math{ font-family:"Latin Modern Math", "STIX Two Math", "Cambria Math", "Times New Roman", serif; }
+.how{ border-top-color:var(--c, var(--red)) }
+.how .ttl .raceIt{ margin-left:auto; text-transform:none; letter-spacing:0; font-size:.76rem; padding:4px 10px }
+.howFormula{ font-size:1.32rem; padding:10px 14px; background:var(--paper); border:1px solid var(--line); overflow-x:auto; margin:0 0 8px }
+.howWhy{ margin:0 0 8px; font-size:.82rem; line-height:1.55 }
+.howParams{ border-collapse:collapse; width:100%; font-size:.8rem; margin:0 0 8px }
+.howParams th{ text-align:left; font-size:.64rem; text-transform:uppercase; letter-spacing:.1em; color:var(--muted); font-weight:700; padding:3px 8px; border-bottom:1px solid var(--lineDark) }
+.howParams td{ padding:5px 8px; border-bottom:1px solid var(--line); vertical-align:top }
+.howParams td.sym{ font-size:1.08rem; white-space:nowrap; width:1%; color:var(--c, var(--ink)) }
+.howParams td.val{ font:12px var(--mono); white-space:nowrap; width:1%; text-align:right; color:var(--ink) }
+.howSteps{ font-size:1.18rem; padding:6px 14px 8px; border-left:3px solid var(--c, var(--red)); background:color-mix(in srgb, var(--c, var(--red)) 6%, white); overflow-x:auto }
+.howSteps math{ margin:4px 0; text-align:left }
+.lbl2{ display:block; font:700 .62rem "Montserrat", Arial, sans-serif; text-transform:uppercase; letter-spacing:.1em; color:var(--muted) }
+.howKind{ margin:8px 0 0; font-size:.78rem; color:var(--muted) }
+.howKind.exact::before, .howKind.expected::before, .howKind.ceiling::before, .howKind.measured::before{
+  font-weight:700; margin-right:6px; padding:1px 6px; color:#fff; font-size:.68rem; text-transform:uppercase; letter-spacing:.06em
+}
+.howKind.exact::before{ content:"exact"; background:#2E7D32 }
+.howKind.expected::before{ content:"average"; background:#1F4E99 }
+.howKind.ceiling::before{ content:"ceiling"; background:#7A1A29 }
+.howKind.measured::before{ content:"measured"; background:#6E7071 }
+.laneHow{ margin-top:6px }
+.laneHow summary{ cursor:pointer; font-size:.74rem; font-weight:700; color:var(--c) }
+.laneHow .howBody{ padding-top:8px }
+.laneHow .howFormula{ font-size:1.12rem }
+.laneHow .howSteps{ font-size:1.05rem }
+
+/* ------------------------------------------------------------- this page */
+
+.lanes{ grid-template-columns:repeat(auto-fit, minmax(min(100%, 300px), 1fr)) }
+.laneHead .dir{ font-size:.72rem; color:var(--muted) }
+/* head, stats, board and notes share rows across the lanes, so the boards line up */
+.lane{ display:grid; grid-row:span 4; grid-template-rows:subgrid; row-gap:0; align-content:start }
+.lane .stats{ align-content:flex-start; gap:4px 12px }
+.lane .stage{ align-items:flex-start }
+.stats .warn b{ margin-left:0 }
+.stats .warn b{ color:#8A5A00 }
+.stage{ position:relative; min-width:0; display:flex; justify-content:center; padding:4px 0 6px }
+.stage canvas{ display:block; cursor:crosshair; touch-action:none }
+.stage .pop{ top:auto; width:max-content; max-width:min(92%, 300px) }
+.laneFoot math{ font-size:.94rem }
+.laneFoot .why{ display:block; margin-top:3px; overflow-x:auto }
+.laneFoot .why math{ display:inline-block; margin:2px 0 }
+.laneFoot .lbl2{ margin-bottom:1px }
+.trow{ grid-template-columns:96px minmax(0,1fr) 230px }
+.refs{ right:240px }
+.trow .tick{ position:absolute; top:-2px; bottom:-2px; width:1px; background:var(--ink); opacity:.35 }
+.trow .mv{ position:absolute; top:3px; bottom:3px; background:repeating-linear-gradient(90deg, var(--c) 0 1px, transparent 1px 3px); opacity:.25 }
+.tag.retract{ background:#ffe3b0; color:#5a3d00 }
+.tag.first{ background:#dceedd; color:#1d4d20 }
+.tag.same{ background:#f2d0d6; color:var(--redDark) }
+.tag.changed{ background:#e6eef9; color:#1F4E99 }
+
+.sw.open{ border:2px solid var(--ink); background:#fff }
+.sw.closed{ background:#9aa3ad }
+.sw.kept{ background:#F1DEE1 }
+.sw.forgot{ background:#EEEEEA; border:1px dashed #b8bab7 }
+.sw.under{ border:2px dashed #C77C00; background:#fff }
+.sw.wallK{ background:#3B3D3F }
+.sw.wallU{ background:repeating-linear-gradient(135deg, #c2c4c5 0 2px, #f1f1ee 2px 5px) }
+.sw.wallX{ background:repeating-linear-gradient(45deg, #3B3D3F 0 2px, #fff 2px 5px) }
+.sw.fog{ background:#ECECE8 }
+.sw.route{ height:0; width:16px; border-top:3px solid var(--ink) }
+.sw.robot{ border-radius:50%; background:var(--ink) }
+.sw.goal{ border:2px solid #2E7D32; background:#fff }
+.sw.heat{ background:linear-gradient(90deg, #fbe3e7, #9D2235) ; width:28px }
+
+.viewRow{ display:flex; gap:14px; align-items:center; flex-wrap:wrap; font-size:.76rem; color:var(--muted); margin:0 0 8px }
+.viewRow label{ display:inline-flex; gap:5px; align-items:center; cursor:pointer }
+.seg{ display:inline-flex; border:1px solid var(--lineDark) }
+.seg button{ border:none; padding:3px 10px; font-size:.74rem; font-weight:600 }
+.seg button.on{ background:var(--ink); color:#fff }
+.seg button + button{ border-left:1px solid var(--lineDark) }
+
+/* bars for every search */
+.searchBars{ display:grid; gap:8px }
+.sbRow h3{ margin:0 0 2px; font-size:.76rem; color:var(--c); display:flex; gap:10px; align-items:baseline }
+.sbRow h3 span{ font-weight:400; color:var(--muted); font-size:.7rem }
+.sbRow svg{ display:block; width:100%; height:92px; overflow:visible }
+.sbRow .b1{ fill:var(--c) }
+.sbRow .fut{ opacity:.18 }
+.sbRow .cur{ stroke:var(--ink); stroke-width:1.5; fill:none }
+.sbRow .lenMark{ stroke:var(--ink); stroke-width:1.5 }
+.sbRow text{ font:9.5px "Montserrat", Arial, sans-serif; fill:var(--muted) }
+.chart .dotS{ stroke:#fff; stroke-width:1 }
+.chart .ring{ fill:none; stroke:var(--ink); stroke-width:1.8 }
+.chart .diag{ stroke:var(--faint); stroke-dasharray:3 3 }
+
+table.data td.best{ background:#DCEFDD; font-weight:700 }
+table.data td.worst{ background:#F6DCE1 }
+table.data tr.pick{ cursor:pointer }
+table.data tr.pick:hover td{ background:color-mix(in srgb, var(--red) 6%, white) }
+table.data tr.cur td{ box-shadow:inset 0 -2px 0 var(--red) }
+table.data td:first-child{ font:.8rem "Montserrat", Arial, sans-serif }
+table.data td small{ display:block; font-size:10px; color:var(--faint) }
+table.data th small{ display:block; font-weight:400; font-size:10px; color:var(--faint) }
+.progress{ height:4px; background:var(--line); margin:6px 0 0 }
+.progress i{ display:block; height:100%; width:0; background:var(--red); transition:width .15s }
+.foot code{ font-size:11px }
+
+/* how it's calculated, and how it's checked ------------------------------------ */
+.howBox{ margin-top:8px; border-top:1px solid var(--line); padding-top:6px }
+.howBox summary{ cursor:pointer; font-size:.74rem; font-weight:700; color:var(--red) }
+.howBody{ padding-top:8px }
+.howBody .howFormula{ font-size:1.1rem }
+.howBody .howParams td{ font-size:.78rem }
+.howSteps .nowRow{ font-size:.95rem; padding:2px 0; overflow-x:auto; white-space:nowrap }
+.howSteps .nowRow b{ font:700 .74rem "Montserrat", Arial, sans-serif; margin-right:6px; display:inline-block; min-width:62px }
+.howSteps .terms{ font:11px var(--mono); color:var(--muted); white-space:normal; margin:2px 0 4px 68px; word-break:break-word }
+.howCheck{ margin:8px 0 2px; font-size:.78rem; display:flex; flex-direction:column; gap:2px }
+.howCheck .pass{ color:#2E7D32 }
+.howCheck .failc{ color:var(--red); font-weight:700 }
+.howChecked{ margin:2px 0 0; font-size:.74rem; color:var(--muted); line-height:1.5 }
+.checkPanel{ border-top-color:#2E7D32 }
+.checkPanel .ttl{ color:#2E7D32 }
+table.checks td{ font:12px var(--mono) }
+table.checks td.pass{ color:#2E7D32 }
+table.checks td.failc{ color:var(--red); font-weight:700; background:var(--redTint) }
+table.checks td.failc small{ display:block; font-weight:400; white-space:normal; max-width:320px; text-align:left }
+.verified{ font-size:.76rem; color:#2E7D32; margin:6px 0 0 }
+.verified.bad{ color:var(--red); font-weight:700 }
+table.checks td.na{ color:var(--faint) }

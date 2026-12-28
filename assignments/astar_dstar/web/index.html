@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A* and D* Lite Side by Side</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+
+  <header class="masthead">
+    <h1>A* and D* Lite Side by Side</h1>
+    <p class="sub">Two robots cross the same map without knowing where the walls are. Each plans a shortest route, finds a wall in the way, and plans again: A* starts over from nothing every time, D* Lite repairs its last plan. Step with &rarr; and read what each one does.</p>
+  </header>
+
+  <!-- controls ------------------------------------------------------------- -->
+  <section class="panel controls">
+    <div class="row">
+      <span class="lbl">Planners</span>
+      <div id="algoPicker" class="chips"></div>
+    </div>
+    <div class="row">
+      <span class="lbl">World</span>
+      <select id="preset"></select>
+      <label class="inl">size
+        <select id="nSel"><option>11</option><option>15</option><option selected>21</option><option>31</option><option>41</option></select>
+      </label>
+      <label class="inl" title="How far the robot sees walls, in steps, diagonals included">sees
+        <select id="senseSel"><option value="1" selected>1 cell</option><option value="2">2 cells</option><option value="3">3 cells</option><option value="5">5 cells</option><option value="inf">the whole map</option></select>
+      </label>
+      <button id="newMap" title="Same kind of world, new random layout">New map</button>
+      <span id="seedLabel" class="hint"></span>
+      <span class="hint">Click any board to add or remove a wall the robot does not know about.</span>
+    </div>
+    <div class="row transport">
+      <button id="firstBtn" title="Start (Home)">&#9198;</button>
+      <button id="backBtn" title="One tick back (&larr;)">&#9664;</button>
+      <button id="playBtn" class="primary" title="Play / pause (space)">Play</button>
+      <button id="stepBtn" title="One tick forward (&rarr;)">&#9654;</button>
+      <button id="lastBtn" title="End (End)">&#9197;</button>
+      <input id="scrub" type="range" min="0" max="100" value="0" aria-label="Timeline">
+      <span id="tLabel" class="tLabel">t = 0</span>
+      <label class="inl" title="What one tick of the shared clock buys every robot">One tick =
+        <select id="clock">
+          <option value="EM" selected>one expansion, or one step</option>
+          <option value="EXP">one expansion (steps are free)</option>
+          <option value="QOP">one queue operation</option>
+          <option value="MOV">one step (searching is free)</option>
+        </select>
+      </label>
+      <label class="inl">Speed <input id="speed" type="range" min="1" max="10" value="2"><span id="speedLabel" class="mono"></span></label>
+    </div>
+  </section>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="race" class="on">Race</button>
+    <button role="tab" data-tab="graphs">Measurements</button>
+    <button role="tab" data-tab="cases">When D* Lite wins</button>
+    <button role="tab" data-tab="growth">Growth</button>
+  </nav>
+
+  <details class="panel words" id="words">
+    <summary>What these words mean</summary>
+    <div class="wordGrid">
+      <div><b>g, h, f</b><p>g: the cost found so far from where the search started. h: the Manhattan guess of what is left. f = g + h orders the open list.</p><p class="eg">A* searches from the robot; D* Lite from the goal, so its g is distance to the goal</p></div>
+      <div><b>Expansion</b><p>Taking the best cell off the open list and settling its value. The unit of work on this page.</p><p class="eg">a search's target counts too, as in the A* lab</p></div>
+      <div><b>Repeat expansion</b><p>Expanding a cell this robot already expanded in an earlier search. <i>Same value</i>: it got the same g as last time, so the work was redone for nothing.</p><p class="eg">A* after each new wall: mostly repeats</p></div>
+      <div><b>rhs</b><p>D* Lite's one-step lookahead: the best a cell could do through its neighbours right now.</p><p class="eg">rhs(u) = min over neighbours s&prime; of c(u,s&prime;) + g(s&prime;)</p></div>
+      <div><b>Consistent</b><p>g = rhs: the cell's value agrees with its neighbours. D* Lite queues exactly the cells that are not.</p><p class="eg">a new wall breaks consistency only next to it</p></div>
+      <div><b>Over- / underconsistent</b><p>g &gt; rhs: a better route appeared, lower g. g &lt; rhs: its route was cut; D* Lite sets g to &infin; (a <i>retraction</i>) and recomputes.</p><p class="eg">underconsistent cells are drawn with a dashed amber outline</p></div>
+      <div><b>Key and k<sub>m</sub></b><p>D* Lite's queue order: [min(g,rhs) + h(robot, u) + k<sub>m</sub>; min(g,rhs)]. When the robot moves, h shrinks; adding k<sub>m</sub> instead of re-sorting the queue keeps old keys valid lower bounds.</p><p class="eg">a popped key that is out of date is put back: a <i>rekey</i></p></div>
+      <div><b>Freespace assumption</b><p>A cell the robot has not seen counts as open. Routes are optimistic, and only get longer as walls are found.</p><p class="eg">hatched cells are walls the robot has not seen yet</p></div>
+    </div>
+  </details>
+
+  <!-- race ------------------------------------------------------------------ -->
+  <div class="tabPage" id="page-race">
+    <section class="panel trackPanel">
+      <h2 class="ttl">The race <span class="hint">every robot gets the same tick; a bar ends where that robot reached the goal; thin marks are the starts of its searches</span></h2>
+      <div id="track" class="track"></div>
+    </section>
+    <div class="viewRow">
+      <span class="seg" id="viewSeg"><button data-v="search" class="on">this search</button><button data-v="heat">times each cell was expanded</button></span>
+      <label><input type="checkbox" id="numsChk" checked> numbers in cells (when they fit)</label>
+    </div>
+    <div id="lanes" class="lanes"></div>
+    <section class="panel legend">
+      <span><i class="sw open"></i>open list / in D* Lite's queue</span>
+      <span><i class="sw closed"></i>expanded in this search</span>
+      <span><i class="sw under"></i>underconsistent (D* Lite)</span>
+      <span><i class="sw kept"></i>value kept from earlier searches (D* Lite)</span>
+      <span><i class="sw forgot"></i>expanded before, then thrown away (A*)</span>
+      <span><i class="sw wallK"></i>wall the robot knows</span>
+      <span><i class="sw wallU"></i>wall it has not seen</span>
+      <span><i class="sw wallX"></i>its map shows a wall that is not there</span>
+      <span><i class="sw fog"></i>not seen yet</span>
+      <span><i class="sw route"></i>planned route</span>
+      <span><i class="sw robot"></i>robot</span>
+      <span><i class="sw goal"></i>goal</span>
+      <span class="legNote">In cells: g top-left, f (A*) or rhs (D* Lite) top-right. Under &ldquo;times each cell was expanded&rdquo;, darker is more: A* re-expands the same cells search after search.</span>
+    </section>
+  </div>
+
+  <!-- measurements ------------------------------------------------------------ -->
+  <div class="tabPage" id="page-graphs" hidden>
+    <p class="tabIntro">Same run, same clock as the race. Dots and vertical lines are the current tick; drag the timeline or press Play and the charts follow.</p>
+    <div id="graphs" class="graphGrid"></div>
+  </div>
+
+  <!-- when D* Lite wins -------------------------------------------------------- -->
+  <div class="tabPage" id="page-cases" hidden>
+    <section class="panel">
+      <h2 class="ttl">Every world, every planner <span class="hint">total expansions to reach the goal, mean of <span id="caseSeeds"></span> maps per world (the door worlds have one map); click a row to race it</span>
+        <label class="inl" style="margin-left:auto">size
+          <select id="caseN"><option>15</option><option selected>21</option><option>31</option><option>41</option></select></label></h2>
+      <div id="caseTable" class="tableWrap"></div>
+      <div id="caseCheck" class="verified"></div>
+      <div class="progress" id="caseProg"><i></i></div>
+      <div id="caseNote" class="note"></div>
+    </section>
+    <div class="graphGrid wide">
+      <section class="panel chartCard">
+        <h2 class="ttl">Where the work went <span class="hint">share of each planner's expansions: first search, later searches doing new work, later searches redoing old work</span></h2>
+        <div id="splitTable" class="tableWrap"></div>
+        <div id="splitNote" class="note"></div>
+      </section>
+      <section class="panel chartCard">
+        <h2 class="ttl">Repair cost against what changed <span class="hint">every replan in every map above: cells whose goal distance changed (x) against expansions (y), log scales</span></h2>
+        <div id="repairChart" class="chart tall"></div>
+        <div id="repairNote" class="note"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- growth ------------------------------------------------------------------ -->
+  <div class="tabPage" id="page-growth" hidden>
+    <section class="panel">
+      <div class="row">
+        <span class="lbl">Measure</span>
+        <select id="gMetric">
+          <option value="exp">total expansions</option>
+          <option value="perMove">expansions per step</option>
+          <option value="maxSearch">largest single search</option>
+          <option value="qop">queue operations</option>
+          <option value="memMax">most cells holding a value at once</option>
+          <option value="searches">number of searches</option>
+        </select>
+        <span class="lbl">in</span>
+        <select id="gPreset"></select>
+        <span class="lbl">n &times; n, n up to</span>
+        <select id="gMax"><option>41</option><option selected>61</option><option>81</option></select>
+        <span id="gNote" class="hint"></span>
+      </div>
+      <div class="progress" id="gProg"><i></i></div>
+    </section>
+    <div class="graphGrid wide">
+      <section class="panel chartCard">
+        <h2 class="ttl">How the cost grows with the map <span class="hint">log&ndash;log axes against the number of cells n&sup2;; the slope is the exponent</span></h2>
+        <div id="growthChart" class="chart tall"></div>
+        <div id="growthNote" class="note"></div>
+        <div id="growthCheck" class="verified"></div>
+      </section>
+      <section class="panel chartCard">
+        <h2 class="ttl">Doubling test <span class="hint">cost(2&times; the cells) &divide; cost: 2 is linear in the cells</span></h2>
+        <div id="doubling" class="tableWrap"></div>
+      </section>
+    </div>
+  </div>
+
+  <footer class="foot">
+    The two planners share one engine (<code>web/engine.js</code>): the same grid, sensing, heap and counting. <code>tools/check.js</code> replays every run and checks every route against breadth-first search, D* Lite&rsquo;s invariants after every repair, and A*&rsquo;s forced expansions in every search.
+  </footer>
+</div>
+
+<script src="engine.js"></script>
+<script src="tex.js"></script>
+<script src="verify.js"></script>
+<script src="charts.js"></script>
+<script src="cases.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

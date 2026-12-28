@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A* Visualizer V2 — the heuristic's decisions</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <h1>A* Visualizer V2 &mdash; what the heuristic is deciding</h1>
+    <a class="auditLink" href="math.html">Audit the math &rarr;</a>
+
+    <div class="modeBar" id="segMode">
+      <button data-mode="grid" class="on">Grid &mdash; a map with walls</button>
+      <button data-mode="graph">Graph &mdash; nodes, edges, your own h(n)</button>
+    </div>
+
+    <!-- run controls ------------------------------------------------------ -->
+    <div class="row">
+      <button id="runBtn" class="primary">Run</button>
+      <button id="stepBtn">Step</button>
+      <button id="finishBtn">Finish</button>
+      <button id="pauseBtn" disabled>Pause</button>
+      <button id="resetBtn">Reset</button>
+
+      <span class="pair"><span class="lab">Speed</span>
+      <div class="seg" id="segSpeed" title="Change it mid-run. Finish skips the animation altogether.">
+        <button data-speed="0.25">&frac14;&times;</button>
+        <button data-speed="0.5">&frac12;&times;</button>
+        <button data-speed="1" class="on">1&times;</button>
+        <button data-speed="2">2&times;</button>
+        <button data-speed="4">4&times;</button>
+        <button data-speed="10">10&times;</button>
+      </div></span>
+
+      <span class="count">Expanded <b id="cExpanded">0</b></span>
+      <span class="count">Open <b id="cOpen">0</b></span>
+      <span class="count">Closed <b id="cClosed">0</b></span>
+    </div>
+
+    <!-- what the search does ---------------------------------------------- -->
+    <div class="row">
+      <span id="gridSearchBits" class="bits">
+      <span class="lab">Heuristic</span>
+      <div class="seg" id="segH">
+        <button data-h="zero">zero</button>
+        <button data-h="manhattan" class="on">Manhattan</button>
+        <button data-h="euclidean">Euclidean</button>
+        <button data-h="chebyshev">Chebyshev</button>
+      </div>
+
+      <span class="lab">Moves</span>
+      <div class="seg" id="segMoves">
+        <button data-moves="4" class="on">4-way</button>
+        <button data-moves="8">8-way</button>
+      </div>
+      </span>
+
+      <span class="lab">Ties</span>
+      <div class="seg" id="segTie">
+        <button data-tie="random" class="on">random</button>
+        <button data-tie="none">none</button>
+        <button data-tie="largerg">prefer larger g</button>
+      </div>
+    </div>
+
+    <!-- V2: what gets drawn on the board itself ---------------------------- -->
+    <div class="row" id="fieldRow">
+      <span class="lab">Field</span>
+      <div class="seg" id="segField">
+        <button data-field="none" class="on">&mdash;</button>
+        <button data-field="contour">f contours</button>
+        <button data-field="herror">h error</button>
+        <button data-field="order">expansion order</button>
+      </div>
+      <label class="chk"><input type="checkbox" id="showArrows"> tree arrows</label>
+      <label class="chk"><input type="checkbox" id="showRunner" checked> runner-up</label>
+      <p id="fieldNote" class="fieldNote"></p>
+    </div>
+
+    <!-- what the map is ---------------------------------------------------- -->
+    <div class="row" id="gridMapRow">
+      <label class="spdWrap" for="size">
+        Grid n
+        <input id="size" type="range" min="8" max="40" step="1" value="20">
+        <span id="sizeLabel">20 &times; 20</span>
+      </label>
+
+      <span class="lab">Tool</span>
+      <div class="seg" id="segTool">
+        <button data-tool="wall" class="on">Wall</button>
+        <button data-tool="erase">Erase</button>
+        <button data-tool="start">Start</button>
+        <button data-tool="goal">Goal</button>
+      </div>
+
+      <button id="clearBtn">Clear</button>
+      <button id="randomBtn">Random</button>
+      <button id="mazeBtn">Maze</button>
+
+      <span class="lab">Cell</span>
+      <div class="seg" id="segCell">
+        <button data-cell="all" class="on">g h f</button>
+        <button data-cell="h">h only</button>
+        <button data-cell="g">g only</button>
+        <button data-cell="f">f only</button>
+        <button data-cell="none">&mdash;</button>
+      </div>
+      <label class="chk"><input type="checkbox" id="showViol"> mark h &gt; h*</label>
+      <label class="chk"><input type="checkbox" id="showForced"> mark forced</label>
+    </div>
+
+    <div class="row" id="graphRow" hidden>
+      <span class="lab">Graph</span>
+      <div class="seg" id="segGTool">
+        <button data-gtool="move" class="on">Move</button>
+        <button data-gtool="node">Add node</button>
+        <button data-gtool="edge">Add edge</button>
+        <button data-gtool="start">Start</button>
+        <button data-gtool="goal">Goal</button>
+        <button data-gtool="del">Delete</button>
+      </div>
+      <label class="spdWrap" for="edgeW">Edge cost
+        <input id="edgeW" type="number" min="1" max="99" step="1" value="4"></label>
+      <button id="gRandBtn">Random graph</button>
+      <button id="gExampleBtn">Worked example</button>
+      <label class="chk"><input type="checkbox" id="gAdm" checked> generate an admissible h</label>
+    </div>
+
+    <p id="status" class="status">Ready. Drag on the grid to draw walls.</p>
+  </header>
+
+  <!-- board + side panels -------------------------------------------------- -->
+  <div class="mainRow">
+
+    <div class="panel boardPanel">
+      <div id="stage" class="stage">
+        <div id="board" class="board"></div>
+        <!-- geometry: contour lines, tree arrows, the runner-up ring. Sized to
+             match the board exactly by drawOverlay(). -->
+        <svg id="ovl" class="ovl" xmlns="http://www.w3.org/2000/svg"></svg>
+      </div>
+      <p id="why" class="why">Press Run or Step &mdash; every step is one comparison, spelled out here.</p>
+      <!-- viewBox must match GW/GH in script.js -->
+      <svg id="gcanvas" class="gcanvas" hidden viewBox="0 0 760 460"
+           preserveAspectRatio="xMidYMid meet"></svg>
+      <div id="popup" class="popup"></div>
+      <ul class="legend">
+        <li><i class="sw start"></i>start</li>
+        <li><i class="sw goal"></i>goal</li>
+        <li><i class="sw wall"></i>wall</li>
+        <li><i class="sw open"></i>open list</li>
+        <li><i class="sw closed"></i>closed set</li>
+        <li><i class="sw cur"></i>expanding</li>
+        <li><i class="sw route"></i>route</li>
+        <li><i class="sw runner"></i>runner-up &mdash; what this step beat</li>
+        <li class="cellKey"><i class="sample"><b class="kg">g</b><b class="kh">h</b><b class="kf">f</b></i>
+            <span><b class="kg">g</b> cost so far &middot; <b class="kh">h</b> guess remaining &middot;
+            <b class="kf">f</b> their sum</span></li>
+      </ul>
+    </div>
+
+    <div class="side">
+
+      <div class="panel">
+        <h2 class="codeTitle">Is this heuristic safe?</h2>
+        <div id="checks" class="checks"></div>
+        <p id="checkNote" class="note"></p>
+        <div class="row scopeRow">
+          <span class="lab">Rows</span>
+          <div class="seg" id="segScope">
+            <button data-scope="viol" class="on">violations first</button>
+            <button data-scope="route">route only</button>
+            <button data-scope="all">in order</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" id="hPanel" hidden>
+        <h2 class="codeTitle">Nodes &mdash; rename them, or change h(n)</h2>
+        <div class="tableWrap short">
+          <table class="tbl" id="hTable">
+            <thead><tr><th>name</th><th>h(n)</th></tr></thead>
+            <tbody><tr class="empty"><td colspan="2">no nodes</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2 class="codeTitle">Open list, lowest f first</h2>
+        <div class="tableWrap short">
+          <table class="tbl" id="openTable">
+            <thead><tr><th>cell</th><th>g</th><th>h</th><th>f</th></tr></thead>
+            <tbody><tr class="empty"><td colspan="4">empty</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2 class="codeTitle">Route</h2>
+        <p id="routeVerdict" class="verdictLine">Not run yet.</p>
+        <div class="tableWrap short">
+          <table class="tbl" id="routeTable">
+            <thead><tr><th>#</th><th>cell</th><th>move</th><th>g</th><th>h</th><th>f</th></tr></thead>
+            <tbody><tr class="empty"><td colspan="6">no route yet</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- admissibility and consistency, laid out the way the course does ------- -->
+  <div class="cols">
+    <div class="panel">
+      <h2 class="codeTitle">1 &nbsp;Is the heuristic admissible?
+        <span class="sub" id="admSub"></span></h2>
+      <div class="tableWrap short">
+        <table class="tbl" id="admTable">
+          <thead><tr><th>n</th><th>h(n)</th><th></th>
+                     <th>true cost t(n)</th><th>admissible</th></tr></thead>
+          <tbody><tr class="empty"><td colspan="5">no goal reachable</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="panel">
+      <h2 class="codeTitle">2 &nbsp;Is this heuristic consistent?
+        <span class="sub" id="conSub"></span></h2>
+      <div class="tableWrap short">
+        <table class="tbl" id="conTable">
+          <thead><tr><th>n</th><th>h(n)</th><th></th><th>n&prime;</th>
+                     <th>c(n,n&prime;) + h(n&prime;)</th><th>con</th></tr></thead>
+          <tbody><tr class="empty"><td colspan="6">&mdash;</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- the hand-trace form: one row per candidate PATH ---------------------- -->
+  <div class="panel">
+    <h2 class="codeTitle">Paths considered <span id="pathSub" class="sub"></span></h2>
+    <div class="tableWrap short">
+      <table class="tbl" id="pathTable">
+        <thead>
+          <tr><th>PATH</th><th>g(n) +</th><th>h(n)</th><th>&rarr; f(n)</th><th>expanded</th></tr>
+        </thead>
+        <tbody><tr class="empty"><td colspan="5">nothing yet</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- the trace ------------------------------------------------------------ -->
+  <div class="panel">
+    <h2 class="codeTitle">Trace <span id="traceCount" class="sub">0 steps</span></h2>
+    <div class="tableWrap tall">
+      <table class="tbl trace" id="traceTable">
+        <thead>
+          <tr>
+            <th>#</th><th>action</th><th>cell</th>
+            <th>g</th><th>h</th><th>f</th>
+            <th>from</th><th>open</th><th>closed</th><th>note</th>
+          </tr>
+        </thead>
+        <tbody><tr class="empty"><td colspan="10">nothing yet &mdash; press Run or Step</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <footer class="brand">
+    <span>CS4 &mdash; Advanced Algorithms &middot; A* and the Heuristic, Part B</span>
+  </footer>
+
+</div>
+<script src="script.js"></script>
+</body>
+</html>
